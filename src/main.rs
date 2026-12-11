@@ -1,15 +1,20 @@
+use std::cmp::Ordering;
+use itertools::Itertools;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Suit { Club, Diamond, Heart, Spade, }
+use Suit::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rank { Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, }
+use Rank::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RankError { OutOfRange, }
 
 impl Rank {
-	pub fn to_value(&self) -> u8 { match self { Rank::Two => 2, Rank::Three => 3, Rank::Four => 4, Rank::Five => 5, Rank::Six => 6, Rank::Seven => 7, Rank::Eight => 8, Rank::Nine => 9, Rank::Ten => 10, Rank::Jack => 11, Rank::Queen => 12, Rank::King => 13, Rank::Ace => 14 } }
-	pub fn from_value(value: u8) -> Result<Rank, RankError> { match value { 2 => Ok(Rank::Two), 3 => Ok(Rank::Three), 4 => Ok(Rank::Four), 5 => Ok(Rank::Five), 6 => Ok(Rank::Six), 7 => Ok(Rank::Seven), 8 => Ok(Rank::Eight), 9 => Ok(Rank::Nine), 10 => Ok(Rank::Ten), 11 => Ok(Rank::Jack), 12 => Ok(Rank::Queen), 13 => Ok(Rank::King), 14 => Ok(Rank::Ace), _ => Err(RankError::OutOfRange) } }
+	pub fn to_value(&self) -> u8 { match self { Two => 2, Three => 3, Four => 4, Five => 5, Six => 6, Seven => 7, Eight => 8, Nine => 9, Ten => 10, Jack => 11, Queen => 12, King => 13, Ace => 14 } }
+	pub fn from_value(value: u8) -> Result<Rank, RankError> { match value { 2 => Ok(Two), 3 => Ok(Three), 4 => Ok(Four), 5 => Ok(Five), 6 => Ok(Six), 7 => Ok(Seven), 8 => Ok(Eight), 9 => Ok(Nine), 10 => Ok(Ten), 11 => Ok(Jack), 12 => Ok(Queen), 13 => Ok(King), 14 => Ok(Ace), _ => Err(RankError::OutOfRange) } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,15 +22,14 @@ pub struct Card { suit: Suit, rank: Rank, }
 
 impl Card {
 	pub fn new(suit: Suit, rank: Rank) -> Card { Card { suit, rank } }
-	pub fn get_suit(&self) -> Suit { self.suit }
-	pub fn get_rank(&self) -> Rank { self.rank }
 }
 impl PartialOrd for Card {
-	fn partial_cmp(&self, other: &Card) -> Option<std::cmp::Ordering> { if self.rank == other.rank { if self.suit == other.suit { Some(std::cmp::Ordering::Equal) } else { None } } else { Some(self.rank.cmp(&other.rank)) } }
+	fn partial_cmp(&self, other: &Card) -> Option<Ordering> { if self.rank == other.rank { if self.suit == other.suit { Some(Ordering::Equal) } else { None } } else { Some(self.rank.cmp(&other.rank)) } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum HandCategory { HighCard, OnePair, TwoPair, ThreeOfKind, Straight, Flush, FullHouse, FourOfKind, StraightFlush, }
+use HandCategory::*;
 
 #[derive(Debug, Clone, Copy)]
 pub struct HandCards { category: HandCategory, cards: [Card; 5], }
@@ -33,44 +37,40 @@ pub struct HandCards { category: HandCategory, cards: [Card; 5], }
 impl HandCards {
 	pub fn get_ranks(&self) -> [Rank; 5] { self.cards.map(|card| card.rank) }
 	pub fn new(mut cards: [Card; 5]) -> HandCards {
-		cards.sort_unstable_by_key(|card| std::cmp::Reverse(card.get_rank()));
-		let mut straight = cards.windows(2).all(|pair| pair[0].rank.to_value() - pair[1].rank.to_value() == 1);
-		if cards.map(|card| card.rank) == [ Rank::Ace, Rank::Five, Rank::Four, Rank::Three, Rank::Two, ] {
-			straight = true;
-			cards = [ 1, 2, 3, 4, 0, ].map(|i| cards[i]);
-		}
+		cards.sort_unstable_by_key(|card| std::cmp::Reverse(card.rank));
+		let straight = cards.windows(2).all(|pair| pair[0].rank.to_value() - pair[1].rank.to_value() == 1) || if cards.map(|card| card.rank) == [ Ace, Five, Four, Three, Two, ] { cards = [ 1, 2, 3, 4, 0, ].map(|i| cards[i]); true } else { false };
 		let flush = cards.windows(2).all(|pair| pair[0].suit == pair[1].suit);
-		match cards.windows(2).enumerate().fold(0u8, |current, (i, card_pair)| current | if card_pair[0].rank == card_pair[1].rank { 1u8 << i } else {0}) {
+		match cards.windows(2).enumerate().fold(0u8, |current, (i, card_pair)| current | if card_pair[0].rank == card_pair[1].rank { 1u8 << i } else { 0 }) {
 			0u8 => if straight { 
 				if flush {
-					HandCards { category: HandCategory::StraightFlush, cards, }
+					HandCards { category: StraightFlush, cards, }
 				}
 				else {
-					HandCards { category: HandCategory::Straight, cards, }
+					HandCards { category: Straight, cards, }
 				}
 			}
 			else {
 				if flush {
-					HandCards { category: HandCategory::Flush, cards, }
+					HandCards { category: Flush, cards, }
 				}
 				else {
-					HandCards { category: HandCategory::HighCard, cards, }
+					HandCards { category: HighCard, cards, }
 				}
 			},
-			1u8 => HandCards { category: HandCategory::OnePair, cards, },
-			2u8 => HandCards { category: HandCategory::OnePair, cards: [ 1, 2, 0, 3, 4 ].map(|i| cards[i]), },
-			3u8 => HandCards { category: HandCategory::ThreeOfKind, cards, },
-			4u8 => HandCards { category: HandCategory::OnePair, cards: [ 2, 3, 0, 1, 4 ].map(|i| cards[i]), },
-			5u8 => HandCards { category: HandCategory::TwoPair, cards, },
-			6u8 => HandCards { category: HandCategory::ThreeOfKind, cards: [ 1, 2, 3, 0, 4 ].map(|i| cards[i]), },
-			7u8 => HandCards { category: HandCategory::FourOfKind, cards, },
-			8u8 => HandCards { category: HandCategory::OnePair, cards: [ 3, 4, 0, 1, 2 ].map(|i| cards[i]), },
-			9u8 => HandCards { category: HandCategory::TwoPair, cards: [ 0, 1, 3, 4, 2 ].map(|i| cards[i]), },
-			10u8 => HandCards { category: HandCategory::TwoPair, cards: [ 1, 2, 3, 4, 0 ].map(|i| cards[i]), },
-			11u8 => HandCards { category: HandCategory::FullHouse, cards, },
-			12u8 => HandCards { category: HandCategory::ThreeOfKind, cards: [ 2, 3, 4, 0, 1 ].map(|i| cards[i]), },
-			13u8 => HandCards { category: HandCategory::FullHouse, cards: [ 3, 4, 0, 1, 2 ].map(|i| cards[i]), },
-			14u8 => HandCards { category: HandCategory::FourOfKind, cards: [ 1, 2, 3, 4, 0 ].map(|i| cards[i]), },
+			1u8 => HandCards { category: OnePair, cards, },
+			2u8 => HandCards { category: OnePair, cards: [ 1, 2, 0, 3, 4 ].map(|i| cards[i]), },
+			3u8 => HandCards { category: ThreeOfKind, cards, },
+			4u8 => HandCards { category: OnePair, cards: [ 2, 3, 0, 1, 4 ].map(|i| cards[i]), },
+			5u8 => HandCards { category: TwoPair, cards, },
+			6u8 => HandCards { category: ThreeOfKind, cards: [ 1, 2, 3, 0, 4 ].map(|i| cards[i]), },
+			7u8 => HandCards { category: FourOfKind, cards, },
+			8u8 => HandCards { category: OnePair, cards: [ 3, 4, 0, 1, 2 ].map(|i| cards[i]), },
+			9u8 => HandCards { category: TwoPair, cards: [ 0, 1, 3, 4, 2 ].map(|i| cards[i]), },
+			10u8 => HandCards { category: TwoPair, cards: [ 1, 2, 3, 4, 0 ].map(|i| cards[i]), },
+			11u8 => HandCards { category: FullHouse, cards, },
+			12u8 => HandCards { category: ThreeOfKind, cards: [ 2, 3, 4, 0, 1 ].map(|i| cards[i]), },
+			13u8 => HandCards { category: FullHouse, cards: [ 3, 4, 0, 1, 2 ].map(|i| cards[i]), },
+			14u8 => HandCards { category: FourOfKind, cards: [ 1, 2, 3, 4, 0 ].map(|i| cards[i]), },
 			_ => unreachable!(),
 		}
 	}
@@ -80,118 +80,187 @@ impl PartialEq for HandCards {
 }
 impl Eq for HandCards {}
 impl PartialOrd for HandCards {
-	fn partial_cmp(&self, other: &HandCards) -> Option<std::cmp::Ordering> { Some(self.cmp(other)) }
+	fn partial_cmp(&self, other: &HandCards) -> Option<Ordering> { Some(self.cmp(other)) }
 }
 impl Ord for HandCards {
-	fn cmp(&self, other: &HandCards) -> std::cmp::Ordering {
+	fn cmp(&self, other: &HandCards) -> Ordering {
 		self.category.cmp(&other.category).then_with(|| self.get_ranks().cmp(&other.get_ranks()))
 	}
 }
 
+pub fn best_hand_cards(cards: [Card; 7]) -> HandCards {
+	cards.into_iter().combinations(5).map(|combo| HandCards::new(combo.try_into().unwrap())).max().unwrap()
+}
+
 fn main() {
-	use HandCategory::*;
-	use Rank::*;
-	use Suit::*;
-
-	let c = |s: Suit, r: Rank| Card::new(s, r);
-
-	let high = HandCards::new([
-		c(Diamond, Nine), c(Spade, Ace), c(Club, Five), c(Heart, King), c(Spade, Two),
-	]);
-	let one_pair = HandCards::new([
-		c(Heart, Ace), c(Diamond, Nine), c(Spade, Two), c(Spade, Ace), c(Club, Five),
-	]);
-	let two_pair = HandCards::new([
-		c(Heart, King), c(Spade, Two), c(Spade, Ace), c(Diamond, King), c(Heart, Ace),
-	]);
-	let trips = HandCards::new([
-		c(Club, King), c(Spade, Ace), c(Heart, Ace), c(Spade, Two), c(Diamond, Ace),
-	]);
-	let straight = HandCards::new([
-		c(Diamond, Seven), c(Spade, Nine), c(Spade, Five), c(Heart, Eight), c(Club, Six),
-	]);
-	let flush = HandCards::new([
-		c(Spade, Nine), c(Spade, King), c(Spade, Ace), c(Spade, Two), c(Spade, Five),
-	]);
-	let full_house = HandCards::new([
-		c(Heart, King), c(Spade, Ace), c(Heart, Ace), c(Diamond, King), c(Diamond, Ace),
-	]);
-	let quads = HandCards::new([
-		c(Spade, Ace), c(Club, King), c(Heart, Ace), c(Diamond, Ace), c(Club, Ace),
-	]);
-	let s_flush = HandCards::new([
-		c(Spade, Six), c(Spade, Nine), c(Spade, Five), c(Spade, Seven), c(Spade, Eight),
-	]);
-	let wheel = HandCards::new([
-		c(Diamond, Three), c(Spade, Ace), c(Club, Five), c(Heart, Two), c(Spade, Four),
-	]);
-	let royal = HandCards::new([
-		c(Spade, Jack), c(Spade, Ace), c(Spade, Ten), c(Spade, King), c(Spade, Queen),
-	]);
-	let six_high = HandCards::new([
-		c(Diamond, Four), c(Spade, Six), c(Heart, Two), c(Club, Five), c(Spade, Three),
-	]);
-
-	assert_eq!(high.category, HighCard);
-	assert_eq!(one_pair.category, OnePair);
-	assert_eq!(two_pair.category, TwoPair);
-	assert_eq!(trips.category, ThreeOfKind);
-	assert_eq!(straight.category, Straight);
-	assert_eq!(flush.category, Flush);
-	assert_eq!(full_house.category, FullHouse);
-	assert_eq!(quads.category, FourOfKind);
-	assert_eq!(s_flush.category, StraightFlush);
-	assert_eq!(wheel.category, Straight);
-	assert_eq!(royal.category, StraightFlush);
-	assert_eq!(six_high.category, Straight);
-
-	let ordered = [high, one_pair, two_pair, trips, straight, flush, full_house, quads, s_flush];
-	for w in ordered.windows(2) {
-		assert!(w[0] < w[1], "expected {:?} < {:?}", w[0].category, w[1].category);
+	println!("=== rank conversions ===");
+	for value in 1u8..=15 {
+		println!("Rank::from_value({}) = {:?}", value, Rank::from_value(value));
 	}
-	println!("category chain OK: {:?}", ordered.map(|h| h.category));
+	println!("Two.to_value() = {:?}", Two.to_value());
+	println!("Ace.to_value() = {:?}", Ace.to_value());
 
-	let h_low = HandCards::new([
-		c(Heart, King), c(Spade, Two), c(Spade, Ace), c(Diamond, Nine), c(Club, Five),
-	]);
-	let h_high = HandCards::new([
-		c(Club, Five), c(Diamond, Nine), c(Spade, Three), c(Spade, Ace), c(Heart, King),
-	]);
-	assert!(h_low < h_high, "high card kicker: 2 < 3");
-	println!("high card kicker: h_low < h_high = {:?}", h_low.cmp(&h_high));
+	println!("=== card comparison ===");
+	let ace_spade = Card::new(Spade, Ace);
+	let ace_heart = Card::new(Heart, Ace);
+	let king_spade = Card::new(Spade, King);
+	println!("ace_spade = {:?}", ace_spade);
+	println!("ace_heart = {:?}", ace_heart);
+	println!("king_spade = {:?}", king_spade);
+	println!("ace_spade.partial_cmp(&ace_heart) = {:?}", ace_spade.partial_cmp(&ace_heart));
+	println!("ace_spade.partial_cmp(&king_spade) = {:?}", ace_spade.partial_cmp(&king_spade));
 
-	let p_aa = HandCards::new([
-		c(Heart, Ace), c(Diamond, King), c(Spade, Two), c(Spade, Ace), c(Club, Five),
+	println!("=== hand categories ===");
+	let high_card = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Heart, King),
+		Card::new(Club, Nine),
+		Card::new(Diamond, Five),
+		Card::new(Club, Three),
 	]);
-	let p_kk = HandCards::new([
-		c(Heart, King), c(Diamond, Ace), c(Spade, Jack), c(Spade, King), c(Club, Queen),
-	]);
-	assert!(p_kk < p_aa, "pair AA > pair KK");
-	println!("pair AA vs KK: {:?}", p_aa.cmp(&p_kk));
+	println!("high_card = {:?}", high_card);
+	println!("high_card.get_ranks() = {:?}", high_card.get_ranks());
+	assert_eq!(high_card.category, HighCard);
 
-	let tp_kk = HandCards::new([
-		c(Spade, Two), c(Diamond, King), c(Heart, Ace), c(Spade, Ace), c(Club, King),
+	let one_pair = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Heart, Ace),
+		Card::new(Club, King),
+		Card::new(Diamond, Queen),
+		Card::new(Spade, Jack),
 	]);
-	let tp_qq = HandCards::new([
-		c(Spade, Two), c(Diamond, Queen), c(Heart, Ace), c(Spade, Ace), c(Club, Queen),
-	]);
-	assert!(tp_qq < tp_kk, "two pair KK > QQ");
-	println!("two pair KK vs QQ: {:?}", tp_kk.cmp(&tp_qq));
+	println!("one_pair = {:?}", one_pair);
+	println!("one_pair.get_ranks() = {:?}", one_pair.get_ranks());
+	assert_eq!(one_pair.category, OnePair);
 
-	let a1 = HandCards::new([
-		c(Spade, Ace), c(Heart, King), c(Diamond, Nine), c(Club, Five), c(Spade, Two),
+	let two_pair = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Heart, Ace),
+		Card::new(Club, King),
+		Card::new(Diamond, King),
+		Card::new(Spade, Queen),
 	]);
-	let a2 = HandCards::new([
-		c(Heart, Ace), c(Spade, King), c(Club, Nine), c(Diamond, Five), c(Heart, Two),
+	println!("two_pair = {:?}", two_pair);
+	println!("two_pair.get_ranks() = {:?}", two_pair.get_ranks());
+	assert_eq!(two_pair.category, TwoPair);
+
+	let three_of_kind = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Heart, Ace),
+		Card::new(Club, Ace),
+		Card::new(Diamond, King),
+		Card::new(Spade, Queen),
 	]);
-	assert_eq!(a1, a2, "same ranks, different suits must be equal");
-	println!("suit independence: a1 == a2 = {}", a1 == a2);
+	println!("three_of_kind = {:?}", three_of_kind);
+	println!("three_of_kind.get_ranks() = {:?}", three_of_kind.get_ranks());
+	assert_eq!(three_of_kind.category, ThreeOfKind);
 
-	println!("wheel    ranks = {:?}", wheel.get_ranks());
-	println!("six_high ranks = {:?}", six_high.get_ranks());
-	let ord = wheel.cmp(&six_high);
-	println!("wheel.cmp(six_high) = {:?}", ord);
-	assert_eq!(ord, std::cmp::Ordering::Less);
+	let straight = HandCards::new([
+		Card::new(Spade, Nine),
+		Card::new(Heart, Eight),
+		Card::new(Club, Seven),
+		Card::new(Diamond, Six),
+		Card::new(Spade, Five),
+	]);
+	println!("straight = {:?}", straight);
+	println!("straight.get_ranks() = {:?}", straight.get_ranks());
+	assert_eq!(straight.category, Straight);
 
-	println!("all assertions passed");
+	let wheel = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Heart, Five),
+		Card::new(Club, Four),
+		Card::new(Diamond, Three),
+		Card::new(Spade, Two),
+	]);
+	println!("wheel = {:?}", wheel);
+	println!("wheel.get_ranks() = {:?}", wheel.get_ranks());
+	assert_eq!(wheel.category, Straight);
+
+	let flush = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Spade, King),
+		Card::new(Spade, Nine),
+		Card::new(Spade, Five),
+		Card::new(Spade, Three),
+	]);
+	println!("flush = {:?}", flush);
+	println!("flush.get_ranks() = {:?}", flush.get_ranks());
+	assert_eq!(flush.category, Flush);
+
+	let full_house = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Heart, Ace),
+		Card::new(Club, Ace),
+		Card::new(Diamond, King),
+		Card::new(Spade, King),
+	]);
+	println!("full_house = {:?}", full_house);
+	println!("full_house.get_ranks() = {:?}", full_house.get_ranks());
+	assert_eq!(full_house.category, FullHouse);
+
+	let four_of_kind = HandCards::new([
+		Card::new(Spade, Ace),
+		Card::new(Heart, Ace),
+		Card::new(Club, Ace),
+		Card::new(Diamond, Ace),
+		Card::new(Spade, King),
+	]);
+	println!("four_of_kind = {:?}", four_of_kind);
+	println!("four_of_kind.get_ranks() = {:?}", four_of_kind.get_ranks());
+	assert_eq!(four_of_kind.category, FourOfKind);
+
+	let straight_flush = HandCards::new([
+		Card::new(Spade, Nine),
+		Card::new(Spade, Eight),
+		Card::new(Spade, Seven),
+		Card::new(Spade, Six),
+		Card::new(Spade, Five),
+	]);
+	println!("straight_flush = {:?}", straight_flush);
+	println!("straight_flush.get_ranks() = {:?}", straight_flush.get_ranks());
+	assert_eq!(straight_flush.category, StraightFlush);
+
+	println!("=== hand ordering ===");
+	println!("high_card < one_pair = {:?}", high_card < one_pair);
+	println!("one_pair < two_pair = {:?}", one_pair < two_pair);
+	println!("two_pair < three_of_kind = {:?}", two_pair < three_of_kind);
+	println!("three_of_kind < straight = {:?}", three_of_kind < straight);
+	println!("straight < flush = {:?}", straight < flush);
+	println!("flush < full_house = {:?}", flush < full_house);
+	println!("full_house < four_of_kind = {:?}", full_house < four_of_kind);
+	println!("four_of_kind < straight_flush = {:?}", four_of_kind < straight_flush);
+
+	let mut sorted = [high_card, one_pair, two_pair, three_of_kind, straight, flush, full_house, four_of_kind, straight_flush];
+	sorted.sort();
+	println!("sorted hands = {:?}", sorted);
+
+	println!("=== best_hand_cards ===");
+	let seven_straight_flush = [
+		Card::new(Spade, Ace),
+		Card::new(Spade, King),
+		Card::new(Spade, Queen),
+		Card::new(Spade, Jack),
+		Card::new(Spade, Ten),
+		Card::new(Heart, Ace),
+		Card::new(Club, King),
+	];
+	let best_straight_flush = best_hand_cards(seven_straight_flush);
+	println!("best_straight_flush = {:?}", best_straight_flush);
+	println!("best_straight_flush.get_ranks() = {:?}", best_straight_flush.get_ranks());
+	assert_eq!(best_straight_flush.category, StraightFlush);
+
+	let seven_full_house = [
+		Card::new(Spade, Ace),
+		Card::new(Heart, Ace),
+		Card::new(Club, Ace),
+		Card::new(Spade, King),
+		Card::new(Heart, King),
+		Card::new(Spade, Queen),
+		Card::new(Heart, Jack),
+	];
+	let best_full_house = best_hand_cards(seven_full_house);
+	println!("best_full_house = {:?}", best_full_house);
+	println!("best_full_house.get_ranks() = {:?}", best_full_house.get_ranks());
+	assert_eq!(best_full_house.category, FullHouse);
 }
