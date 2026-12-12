@@ -22,7 +22,7 @@ async fn handle_connection(mut connection: axum::extract::ws::WebSocket) {
 					Ok(client_message) => {
 						match client_message {
 							ClientMessage::Test { cards } => {
-								ServerMessage::TestResult { result: format!("{:?}", best_hand_cards(cards)) }
+								ServerMessage::TestResult { result: best_hand_cards(cards) }
 							}
 						}
 					}

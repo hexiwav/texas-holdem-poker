@@ -7,6 +7,6 @@ pub enum ClientMessage {
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum ServerMessage {
-	TestResult { result: String, },
+	TestResult { result: HandCards, },
 	Error { error: String, },
 }
