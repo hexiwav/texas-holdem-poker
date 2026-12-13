@@ -13,7 +13,7 @@ pub enum ClientMessage {
 	CreateRoom,
 	JoinRoom { id: u64, token: u64, },
 	ConfigureRoom { configuration: RoomConfiguration, },
-	StartRound,
+	StartGame,
 	Fold { sequence: u64, },
 	Bet { sequence: u64, amount: u64, },
 }
@@ -27,9 +27,9 @@ pub enum ServerErrorMessage {
 pub enum ServerMessage {
 	RoomCreated { id: u64, },
 	RoomJoined { token: u64, },
-	RoomConfigured { game_configuration: GameConfiguration, },
-	RoundStarted,
-	RoundUpdated,
-	RoundEnded,
+	RoomConfigured { configuration: GameConfiguration, },
+	GameStarted,
+	GameUpdated,
+	GameEnded,
 	Error { error: ServerErrorMessage, },
 }

@@ -1,18 +1,24 @@
 use std::cmp::Ordering;
 use itertools::Itertools;
+use rand::seq::SliceRandom;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Suit { Club, Diamond, Heart, Spade, }
 use Suit::*;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-pub enum Rank { Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, }
-use Rank::*;
+impl Suit {
+	pub const ALL: [Suit; 4] = [ Club, Diamond, Heart, Spade, ];
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RankError { OutOfRange, }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+pub enum Rank { Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, }
+use Rank::*;
+
 impl Rank {
+	pub const ALL: [Rank; 13] = [ Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, ];
 	pub fn to_value(&self) -> u8 { match self { Two => 2, Three => 3, Four => 4, Five => 5, Six => 6, Seven => 7, Eight => 8, Nine => 9, Ten => 10, Jack => 11, Queen => 12, King => 13, Ace => 14 } }
 	pub fn from_value(value: u8) -> Result<Rank, RankError> { match value { 2 => Ok(Two), 3 => Ok(Three), 4 => Ok(Four), 5 => Ok(Five), 6 => Ok(Six), 7 => Ok(Seven), 8 => Ok(Eight), 9 => Ok(Nine), 10 => Ok(Ten), 11 => Ok(Jack), 12 => Ok(Queen), 13 => Ok(King), 14 => Ok(Ace), _ => Err(RankError::OutOfRange) } }
 }
@@ -83,23 +89,29 @@ impl PartialOrd for HandCards {
 	fn partial_cmp(&self, other: &HandCards) -> Option<Ordering> { Some(self.cmp(other)) }
 }
 impl Ord for HandCards {
-	fn cmp(&self, other: &HandCards) -> Ordering {
-		self.category.cmp(&other.category).then_with(|| self.get_ranks().cmp(&other.get_ranks()))
+	fn cmp(&self, other: &HandCards) -> Ordering { self.category.cmp(&other.category).then_with(|| self.get_ranks().cmp(&other.get_ranks())) }
+}
+
+#[derive(Debug)]
+pub struct DeckCards { cards: Vec<Card>, }
+
+impl DeckCards {
+	pub fn new() -> DeckCards {
+		let mut cards = vec![];
+		for &suit in &Suit::ALL { for &rank in &Rank::ALL { cards.push(Card::new(suit, rank)); } }
+		cards.shuffle(&mut rand::rng());
+		DeckCards{ cards, }
 	}
+	pub fn draw(&mut self) -> Option<Card> { self.cards.pop() }
 }
 
 #[derive(Debug)]
 pub struct PlayerCards { cards: Vec<Card>, }
 
 impl PlayerCards {
+	pub fn new() -> PlayerCards { PlayerCards { cards: vec![] } }
 	pub fn push(&mut self, card: Card) { self.cards.push(card) }
-	pub fn best_hand_cards(&self) -> HandCards {
-		self.cards.iter().copied().combinations(5).map(|combo| HandCards::new(combo.try_into().unwrap())).max().unwrap()
-	}
-}
-impl TryFrom<Vec<Card>> for PlayerCards {
-	type Error = String;
-	fn try_from(cards: Vec<Card>) -> Result<PlayerCards, String> {
-		Ok(PlayerCards { cards })
+	pub fn best_hand_cards(&self) -> Option<HandCards> {
+		self.cards.iter().copied().combinations(5).map(|combo| HandCards::new(combo.try_into().unwrap())).max()
 	}
 }
