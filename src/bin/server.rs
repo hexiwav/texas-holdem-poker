@@ -1,6 +1,6 @@
 use texas_holdem_poker::card::*;
 use texas_holdem_poker::game::*;
-use texas_holdem_poker::protocol::*;
+use texas_holdem_poker::room::*;
 
 #[tokio::main]
 async fn main() {
@@ -22,13 +22,13 @@ async fn handle_connection(mut connection: axum::extract::ws::WebSocket) {
 				let reply = match serde_json::from_str::<ClientMessage>(&text) {
 					Ok(client_message) => {
 						match client_message {
-							ClientMessage::Test { cards } => {
-								ServerMessage::TestResult { result: PlayerCards::try_from(cards).unwrap().best_hand_cards() }
+							_ => {
+								ServerMessage::Error { error: ServerErrorMessage::E }
 							}
 						}
 					}
 					Err(error) => {
-						ServerMessage::Error { error: format!("bad json: {}", error) }
+						ServerMessage::Error { error: ServerErrorMessage::E }
 					}
 				};
 				if connection.send(axum::extract::ws::Message::Text(serde_json::to_string(&reply).unwrap().into())).await.is_err() {
