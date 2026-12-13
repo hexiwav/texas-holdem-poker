@@ -23,12 +23,12 @@ async fn handle_connection(mut connection: axum::extract::ws::WebSocket) {
 					Ok(client_message) => {
 						match client_message {
 							_ => {
-								ServerMessage::Error { error: ServerErrorMessage::E }
+								ServerMessage::Error { error: ServerErrorMessage::InvalidArgument(String::from("hello")) }
 							}
 						}
 					}
 					Err(error) => {
-						ServerMessage::Error { error: ServerErrorMessage::E }
+						ServerMessage::Error { error: ServerErrorMessage::InvalidArgument(error.to_string()) }
 					}
 				};
 				if connection.send(axum::extract::ws::Message::Text(serde_json::to_string(&reply).unwrap().into())).await.is_err() {

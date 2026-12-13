@@ -20,7 +20,7 @@ pub enum ClientMessage {
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum ServerErrorMessage {
-	E,
+	InvalidArgument(String),
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
