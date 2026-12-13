@@ -1,3 +1,4 @@
+use texas_holdem_poker::card::*;
 use texas_holdem_poker::game::*;
 use texas_holdem_poker::protocol::*;
 
@@ -22,7 +23,7 @@ async fn handle_connection(mut connection: axum::extract::ws::WebSocket) {
 					Ok(client_message) => {
 						match client_message {
 							ClientMessage::Test { cards } => {
-								ServerMessage::TestResult { result: best_hand_cards(cards) }
+								ServerMessage::TestResult { result: PlayerCards::try_from(cards).unwrap().best_hand_cards() }
 							}
 						}
 					}
@@ -33,7 +34,6 @@ async fn handle_connection(mut connection: axum::extract::ws::WebSocket) {
 				if connection.send(axum::extract::ws::Message::Text(serde_json::to_string(&reply).unwrap().into())).await.is_err() {
 					break;
 				}
-				
 			}
 			axum::extract::ws::Message::Close(_) => break,
 			_ => {}
