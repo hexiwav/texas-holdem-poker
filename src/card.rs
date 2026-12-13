@@ -105,7 +105,7 @@ impl DeckCards {
 	pub fn draw(&mut self) -> Option<Card> { self.cards.pop() }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct PlayerCards { cards: Vec<Card>, }
 
 impl PlayerCards {

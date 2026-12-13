@@ -1,5 +1,6 @@
 use crate::card::*;
 use std::cmp::Ordering;
+use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
@@ -31,7 +32,7 @@ pub enum PlayerBetResult {
 }
 use PlayerBetResult::*;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Player {
 	cards: PlayerCards,
 	stack: Chip,
@@ -50,14 +51,15 @@ impl Player {
 	pub fn bet(&mut self, amount: Chip) -> PlayerBetResult { let total = self.stack + self.commitment; if total > amount { (self.stack, self.commitment) = (total - amount, amount); Enough } else { (self.stack, self.commitment) = (Chip::ZERO, total); Short(total) } }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct PlayerSeat {
 	seat: u8,
 	player: Player,
+	alive: bool,
 }
 
 impl PlayerSeat {
-	pub fn new(seat: u8, player: Player) -> PlayerSeat { PlayerSeat { seat, player } }
+	pub fn new(seat: u8, player: Player) -> PlayerSeat { PlayerSeat { seat, player, alive: true } }
 }
 impl PartialEq for PlayerSeat {
 	fn eq(&self, other: &PlayerSeat) -> bool { self.seat.eq(&other.seat) }
@@ -81,7 +83,10 @@ pub struct GameConfiguration {
 pub struct Round {
 	configuration: GameConfiguration,
 	deck: DeckCards,
-	player_seats: Vec<PlayerSeat>,
+	player_seats: VecDeque<PlayerSeat>,
+	wandering_player_seats: Vec<PlayerSeat>,
+	current_bet: Chip,
+	minimal_raise: Chip,
 }
 
 impl Round {
@@ -89,7 +94,33 @@ impl Round {
 		Round {
 			configuration,
 			deck: DeckCards::new(),
-			player_seats: vec![]
+			player_seats: VecDeque::new(),
+			wandering_player_seats: vec![],
+			current_bet: Chip::ZERO,
+			minimal_raise: Chip::ZERO,
 		}
+	}
+	fn rotate(&mut self) { self.player_seats.rotate_left(1) }
+	fn rotate_home(&mut self) { if self.player_seats.len() > 1 { while self.player_seats.front().unwrap() > self.player_seats.back().unwrap() { self.rotate(); } } }
+	fn bet(&mut self, amount: Chip) {
+		match self.player_seats.front_mut().unwrap().player.bet(amount) {
+			Short(amount) => {
+				self.wandering_player_seats.push(self.player_seats.pop_front().unwrap());
+			}
+			Enough => {} // TODO
+		}
+	}
+	pub fn load_players(&mut self, player_stacks: Vec<Chip>) {
+		self.player_seats = player_stacks.into_iter().enumerate().map(|(i, player_stack)| {
+			let mut player = Player::new(player_stack);
+			player.push_card(self.deck.draw().unwrap());
+			player.push_card(self.deck.draw().unwrap());
+			PlayerSeat::new(i.try_into().unwrap(), player)
+		}).collect();
+		self.rotate();
+		self.bet(self.configuration.small_blind);
+		self.rotate();
+		self.bet(self.configuration.big_blind);
+		self.rotate();
 	}
 }

@@ -1,5 +1,3 @@
-use texas_holdem_poker::card::*;
-use texas_holdem_poker::game::*;
 use texas_holdem_poker::room::*;
 
 #[tokio::main]
