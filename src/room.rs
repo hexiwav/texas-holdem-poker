@@ -11,7 +11,7 @@ pub struct GameRuleUpdate {
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum ClientMessage {
 	CreateRoom,
-	JoinRoom { id: u64, token: u64, },
+	JoinRoom { id: u64, token: String, },
 	UpdateGameRule { update: GameRuleUpdate, },
 	StartGame,
 	Fold { sequence: u64, },
@@ -25,8 +25,8 @@ pub enum ServerErrorMessage {
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum ServerMessage {
-	RoomCreated { id: u64, token: u64, },
-	RoomJoined { token: u64, },
+	RoomCreated { id: u64, token: String, },
+	RoomJoined { token: String, },
 	GameRuleUpdated { rule: GameRule, },
 	GameStarted,
 	GameUpdated,
