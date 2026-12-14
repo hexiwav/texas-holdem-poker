@@ -16,7 +16,7 @@
   IF type == "player_list":
   +[L] player_list
     +[O]
-	  +[S] name
+      +[S] name
   IF type == "game_rule":
   +[O] game_rule
     +[N] initial_stack
@@ -38,7 +38,26 @@
 +[O]
   +[L] player_list
     +[O]
-	  +[S] name
+      +[S] name
+	  +[B] is_owner
+  +[O] game_rule
+    +[N] initial_stack
+    +[N] big_blind
+    +[N] small_blind
+```
+## Quit room
+`POST /room/<id>/quit`
+### Request body (json)
+```text
++[O]
+  +[S] token
+```
+### Response 200 (json)
+```text
++[O]
+  +[L] player_list
+    +[O]
+      +[S] name
   +[O] game_rule
     +[N] initial_stack
     +[N] big_blind
@@ -86,12 +105,12 @@
 ## Error responses
 ### Response 400 Bad Request (text)
 - Serde json failed to parse
-- Bad argument
 ### Response 401 Unauthorized (text)
 - Unknown token
 ### Response 403 Forbidden (text)
 - Calling room method before joining it
 - Calling `rule` or `start`, but not the room owner
 - Calling `rule` or `start`, but game already started
+- Bad argument
 ### Response 409 Conflict (text)
 - Calling `fold` or `bet` with incorrect `sequence`
