@@ -25,7 +25,7 @@
   IF type == "game_state":
   +[ ] TBD
 ```
-# Remote Protocol Call (RPC)
+# Remote Procedure Call (RPC)
 ## Join room
 `POST /room/<id>/join`
 ### Request body (json)
@@ -88,7 +88,7 @@
 - Serde json failed to parse
 - Bad argument
 ### Response 401 Unauthorized (text)
-- Unregistried token 
+- Unknown token
 ### Response 403 Forbidden (text)
 - Calling room method before joining it
 - Calling `rule` or `start`, but not the room owner
