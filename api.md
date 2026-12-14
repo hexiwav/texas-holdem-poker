@@ -111,6 +111,6 @@
 - Calling room method before joining it
 - Calling `rule` or `start`, but not the room owner
 - Calling `rule` or `start`, but game already started
-- Bad argument
 ### Response 409 Conflict (text)
 - Calling `fold` or `bet` with incorrect `sequence`
+- Calling `bet` with incorrect `amount`
