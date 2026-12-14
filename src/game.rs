@@ -86,7 +86,7 @@ pub struct Round {
 	player_seats: VecDeque<PlayerSeat>,
 	wandering_player_seats: Vec<PlayerSeat>,
 	current_bet: Chip,
-	minimal_raise: Chip,
+	current_raise: Chip,
 }
 
 impl Round {
@@ -97,17 +97,23 @@ impl Round {
 			player_seats: VecDeque::new(),
 			wandering_player_seats: vec![],
 			current_bet: Chip::ZERO,
-			minimal_raise: Chip::ZERO,
+			current_raise: Chip::ZERO,
 		}
 	}
 	fn rotate(&mut self) { self.player_seats.rotate_left(1) }
 	fn rotate_home(&mut self) { if self.player_seats.len() > 1 { while self.player_seats.front().unwrap() > self.player_seats.back().unwrap() { self.rotate(); } } }
 	fn bet(&mut self, amount: Chip) {
-		match self.player_seats.front_mut().unwrap().player.bet(amount) {
-			Short(amount) => {
-				self.wandering_player_seats.push(self.player_seats.pop_front().unwrap());
+		if amount == self.current_bet || amount >= self.current_bet + self.current_raise {
+			match self.player_seats.front_mut().unwrap().player.bet(amount) {
+				Short(amount) => {
+					self.wandering_player_seats.push(self.player_seats.pop_front().unwrap());
+					if amount >= self.current_bet + self.current_raise { (self.current_bet, self.current_raise) = (amount, amount - self.current_bet); }
+					else if amount >= self.current_bet { self.current_bet = amount; }
+				}
+				Enough => {
+					if amount >= self.current_bet + self.current_raise { (self.current_bet, self.current_raise) = (amount, amount - self.current_bet); }
+				}
 			}
-			Enough => {} // TODO
 		}
 	}
 	pub fn load_players(&mut self, player_stacks: Vec<Chip>) {
