@@ -1,20 +1,21 @@
 use crate::game::*;
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-pub enum RoomConfiguration {
-	InitialStack(u64),
-	BigBlind(u64),
-	SmallBlind(u64),
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct GameRulePatch {
+	initial_stack: Option<Chip>,
+	big_blind: Option<Chip>,
+	small_blind: Option<Chip>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum ClientMessage {
 	CreateRoom,
 	JoinRoom { id: u64, token: u64, },
-	ConfigureRoom { configuration: RoomConfiguration, },
+	PatchGameRule { patch: GameRulePatch, },
 	StartGame,
 	Fold { sequence: u64, },
-	Bet { sequence: u64, amount: u64, },
+	Bet { sequence: u64, amount: Chip, },
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -24,9 +25,9 @@ pub enum ServerErrorMessage {
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub enum ServerMessage {
-	RoomCreated { id: u64, },
+	RoomCreated { id: u64, token: u64, },
 	RoomJoined { token: u64, },
-	RoomConfigured { configuration: GameConfiguration, },
+	GameRulePatched { rule: GameRule, },
 	GameStarted,
 	GameUpdated,
 	GameEnded,

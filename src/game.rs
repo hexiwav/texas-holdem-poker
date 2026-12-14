@@ -73,15 +73,25 @@ impl Ord for PlayerSeat {
 }
 
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub struct GameConfiguration {
+pub struct GameRule {
 	initial_stack: Chip,
 	big_blind: Chip,
 	small_blind: Chip,
 }
 
+impl Default for GameRule {
+	fn default() -> GameRule {
+		GameRule {
+			initial_stack: Chip::from_value(1000u64),
+			big_blind: Chip::from_value(10u64),
+			small_blind: Chip::from_value(5u64),
+		}
+	}
+}
+
 #[derive(Debug)]
 pub struct Round {
-	configuration: GameConfiguration,
+	rule: GameRule,
 	deck: DeckCards,
 	player_seats: VecDeque<PlayerSeat>,
 	wandering_player_seats: Vec<PlayerSeat>,
@@ -90,9 +100,9 @@ pub struct Round {
 }
 
 impl Round {
-	pub fn new(configuration: GameConfiguration) -> Round {
+	pub fn new(rule: GameRule) -> Round {
 		Round {
-			configuration,
+			rule,
 			deck: DeckCards::new(),
 			player_seats: VecDeque::new(),
 			wandering_player_seats: vec![],
@@ -124,9 +134,9 @@ impl Round {
 			PlayerSeat::new(i.try_into().unwrap(), player)
 		}).collect();
 		self.rotate();
-		self.bet(self.configuration.small_blind);
+		self.bet(self.rule.small_blind);
 		self.rotate();
-		self.bet(self.configuration.big_blind);
+		self.bet(self.rule.big_blind);
 		self.rotate();
 	}
 }
