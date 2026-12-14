@@ -1,71 +1,97 @@
-# Client -> Server:
-
+# WebSocket
+## Client message (json)
 ```text
-+[O] : exactly one variant per message, meaning {"CreateRoom": null} allowed but {"CreateRoom": null, "StartGame": null} not allowed
-  +[N] CreateRoom : payload is null, {"CreateRoom": null}
-  +[O] JoinRoom
-  | +[I] id : room id
-  | +[S] token : session token, any value if new join (don't think you can pick the specific random number assigned to other people)
-  +[O] UpdateGameRule
-  | +[O] update : all fields optional
-  |   +[I] initial_stack : [optional]
-  |   +[I] big_blind : [optional]
-  |   +[I] small_blind : [optional]
-  +[N] StartGame : payload is null
-  +[O] Fold
-  | +[I] sequence : turn sequence
-  +[O] Bet
-    +[I] sequence : turn sequence
-    +[I] amount : total chips to commit so far in the full round, the lifetime of a Deck or a Hand, not the usual betting round(!!!); my current bet to Check, table bet to Call, any number greater than table bet to Raise, my total bet to All In
++[O]
+  +[S] type
+  IF type == "authentication", exactly one of:
+  +[S] name: your user name, if first join
+  +[S] token: session token, if rejoin
 ```
-
-## Examples
-
-`{"CreateRoom": null}`
-
-`{"JoinRoom": {"id": 1, "token": "sOmeRAnDomsTR"}}`
-
-`{"UpdateGameRule": {"update": {"big_blind": 20}}}`
-
-`{"StartGame": null}`
-
-`{"Fold": {"sequence": 114}}`
-
-`{"Bet": {"sequence": 514, "amount": 40}}`
-
-# Server -> Client
-
+## Server message (json)
 ```text
-+[O] : exactly one variant per message
-  +[O] RoomCreated
-  | +[I] id : room id
-  +[O] RoomJoined
-  | +[S] token : session token, save it and pass it to JoinRoom next time if lost connection; may differ from the input value
-  +[O] GameRuleUpdated : will sent right after RoomJoined, to sync the rule
-  | +[O] rule : full game rule
-  |   +[I] initial_stack
-  |   +[I] big_blind
-  |   +[I] small_blind
-  +[N] GameStarted : payload is null
-  +[N] GameUpdated : currently null, will change in the future version (eg contain the turn sequence); will sent right after GameStarted
-  +[N] GameEnded : currently null, will change in the future version
-  +[O] Error
-    +[O] error : ServerErrorMessage, exactly one variant; currently only one value, will change in the future version
-      +[S] InvalidArgument : error description, {"InvalidArgument": "..."}
++[O]
+  +[S] type
+  IF type == "authentication":
+  +[S] token: session token, use it in RPC
+  IF type == "player_list":
+  +[L] player_list
+    +[O]
+	  +[S] name
+  IF type == "game_rule":
+  +[O] game_rule
+    +[N] initial_stack
+    +[N] big_blind
+    +[N] small_blind
+  IF type == "game_state":
+  +[ ] TBD
 ```
-
-## Examples
-
-`{"RoomCreated": {"id": 1}}`
-
-`{"RoomJoined": {"token": "sOmeRAnDomsTR"}}`
-
-`{"GameRuleUpdated": {"rule": {"initial_stack": 1000, "big_blind": 20, "small_blind": 5}}}`
-
-`{"GameStarted": null}`
-
-`{"GameUpdated": null}`
-
-`{"GameEnded": null}`
-
-`{"Error": {"error": {"InvalidArgument": "big_blind must be positive"}}}`
+# Remote Protocol Call (RPC)
+## Join room
+`POST /room/<id>/join`
+### Request body (json)
+```text
++[O]
+  +[S] token
+```
+### Response 200 (json)
+```text
++[O]
+  +[L] player_list
+    +[O]
+	  +[S] name
+  +[O] game_rule
+    +[N] initial_stack
+    +[N] big_blind
+    +[N] small_blind
+```
+## Update Game Rule
+`POST /room/<id>/rule`
+### Request body (json)
+```text
++[O]
+  +[S] token
+  +[O] game_rule
+    +[N] initial_stack [optional]
+    +[N] big_blind [optional]
+    +[N] small_blind [optional]
+```
+### Response 200 (empty)
+## Start Game
+`POST /room/<id>/start`
+### Request body (json)
+```text
++[O]
+  +[S] token
+```
+### Response 200 (empty)
+## In game action :: Fold
+`POST /room/<id>/fold`
+### Request body (json)
+```text
++[O]
+  +[S] token
+  +[N] sequence
+```
+### Response 200 (empty)
+## In game action :: Bet
+`POST /room/<id>/bet`
+### Request body (json)
+```text
++[O]
+  +[S] token
+  +[N] sequence
+  +[N] amount : total chips to commit so far in the full round, the lifetime of a Deck or a Hand, not the usual betting round(!!!); my current bet to Check, table bet to Call, any number greater than table bet to Raise, my total bet to All In; the purpose is to simplify the api and logic, only need different text when displaying, because Call is identical to Check and the difference between Call and Raise is tiny
+```
+### Response 200 (empty)
+## Error responses
+### Response 400 Bad Request (text)
+- Serde json failed to parse
+- Bad argument
+### Response 401 Unauthorized (text)
+- Unregistried token 
+### Response 403 Forbidden (text)
+- Calling room method before joining it
+- Calling `rule` or `start`, but not the room owner
+- Calling `rule` or `start`, but game already started
+### Response 409 Conflict (text)
+- Calling `fold` or `bet` with incorrect `sequence`

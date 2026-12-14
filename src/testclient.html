@@ -1,0 +1,15 @@
+<textarea id="textarea"></textarea>
+
+<script>
+const ws = new WebSocket("ws://127.0.0.1:8419/ws");
+
+ws.onopen = () => {
+  console.log("connected");
+};
+
+ws.onmessage = e => console.log("reply:", e.data);
+ws.onerror = e => console.error("error:", e);
+ws.onclose = e => console.log("closed:", e.code, e.reason);
+</script>
+
+<input type="button" onclick="ws.send(textarea.value);">
