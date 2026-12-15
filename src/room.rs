@@ -1,6 +1,6 @@
 use crate::game::*;
 
-#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct GameRuleUpdate {
 	initial_stack: Option<Chip>,
@@ -8,7 +8,7 @@ pub struct GameRuleUpdate {
 	small_blind: Option<Chip>,
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum ClientMessage {
 	CreateRoom,
 	JoinRoom { id: u64, token: String, },
@@ -18,12 +18,12 @@ pub enum ClientMessage {
 	Bet { sequence: u64, amount: Chip, },
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum ServerErrorMessage {
 	InvalidArgument(String),
 }
 
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum ServerMessage {
 	RoomCreated { id: u64, token: String, },
 	RoomJoined { token: String, },

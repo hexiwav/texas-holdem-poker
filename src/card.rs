@@ -1,8 +1,7 @@
 use std::cmp::Ordering;
-use itertools::Itertools;
 use rand::seq::SliceRandom;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Suit { Club, Diamond, Heart, Spade, }
 use Suit::*;
 
@@ -10,12 +9,12 @@ impl Suit {
 	pub const ALL: [Suit; 4] = [ Club, Diamond, Heart, Spade, ];
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RankError { OutOfRange, }
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Rank { Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, }
 use Rank::*;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RankError { OutOfRange, }
 
 impl Rank {
 	pub const ALL: [Rank; 13] = [ Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, ];
@@ -23,7 +22,7 @@ impl Rank {
 	pub fn from_value(value: usize) -> Result<Rank, RankError> { match value { 2 => Ok(Two), 3 => Ok(Three), 4 => Ok(Four), 5 => Ok(Five), 6 => Ok(Six), 7 => Ok(Seven), 8 => Ok(Eight), 9 => Ok(Nine), 10 => Ok(Ten), 11 => Ok(Jack), 12 => Ok(Queen), 13 => Ok(King), 14 => Ok(Ace), _ => Err(RankError::OutOfRange), } }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Card { suit: Suit, rank: Rank, }
 
 impl Card {
@@ -33,11 +32,11 @@ impl PartialOrd for Card {
 	fn partial_cmp(&self, other: &Card) -> Option<Ordering> { if self.rank == other.rank { if self.suit == other.suit { Some(Ordering::Equal) } else { None } } else { Some(self.rank.cmp(&other.rank)) } }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum HandCategory { HighCard, OnePair, TwoPair, ThreeOfAKind, Straight, Flush, FullHouse, FourOfAKind, StraightFlush, }
 use HandCategory::*;
 
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Hand { category: HandCategory, cards: [Card; 5], }
 
 impl Hand {
@@ -92,7 +91,6 @@ impl Ord for Hand {
 	fn cmp(&self, other: &Hand) -> Ordering { self.category.cmp(&other.category).then_with(|| self.ranks().cmp(&other.ranks())) }
 }
 
-#[derive(Debug)]
 pub struct Deck { cards: Vec<Card>, }
 
 impl Deck {
@@ -103,15 +101,4 @@ impl Deck {
 		Deck{ cards, }
 	}
 	pub fn draw(&mut self) -> Option<Card> { self.cards.pop() }
-}
-
-#[derive(Debug, Clone)]
-pub struct PlayerCards { cards: Vec<Card>, }
-
-impl PlayerCards {
-	pub fn new() -> PlayerCards { PlayerCards { cards: vec![] } }
-	pub fn push(&mut self, card: Card) { self.cards.push(card) }
-	pub fn best_hand(&self) -> Option<Hand> {
-		self.cards.iter().copied().combinations(5).map(|combination| Hand::new(combination.try_into().unwrap())).max()
-	}
 }

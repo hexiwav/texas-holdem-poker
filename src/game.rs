@@ -1,8 +1,8 @@
 use crate::card::*;
-use std::cmp::Ordering;
+use itertools::Itertools;
 use std::collections::VecDeque;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
 pub struct Chip(u64);
 
@@ -26,6 +26,116 @@ impl std::ops::SubAssign for Chip {
 	fn sub_assign(&mut self, other: Chip) { self.0 -= other.0 }
 }
 
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct GameRule {
+	initial_stack: Chip,
+	big_blind: Chip,
+	small_blind: Chip,
+}
+
+impl GameRule {
+	fn new() -> GameRule {
+		GameRule {
+			initial_stack: Chip::from_value(1000),
+			big_blind: Chip::from_value(10),
+			small_blind: Chip::from_value(5),
+		}
+	}
+}
+
+pub struct RoundPlayer {
+	token: String,
+	cards: Vec<Card>,
+	stack: Chip,
+	commitment: Chip,
+	seat: usize,
+}
+
+impl RoundPlayer {
+	pub fn new(token: String, stack: Chip, seat:usize) -> RoundPlayer {
+		RoundPlayer {
+			token,
+			cards: vec![],
+			stack,
+			commitment: Chip::ZERO,
+			seat,
+		}
+	}
+	pub fn push_card(&mut self, card: Card) { self.cards.push(card) }
+	pub fn best_hand(&self) -> Option<Hand> { self.cards.iter().copied().combinations(5).map(|combination| Hand::new(combination.try_into().ok().unwrap())).max() }
+	pub fn commit(&mut self, amount: Chip) -> Option<Chip> {
+		let total = self.stack + self.commitment;
+		if total > amount { (self.stack, self.commitment) = (total - amount, amount); None }
+		else { (self.stack, self.commitment) = (Chip::ZERO, total); Some(total) }
+	}
+}
+
+pub struct Round {
+	rule: GameRule,
+	deck: Deck,
+	players: VecDeque<RoundPlayer>,
+	committed_players: Vec<RoundPlayer>,
+	commitment: Chip,
+	raise: Chip,
+	step: usize,
+}
+
+impl Round {
+	pub fn new(rule: GameRule) -> Round {
+		Round {
+			rule,
+			deck: Deck::new(),
+			players: VecDeque::new(),
+			committed_players: vec![],
+			commitment: Chip::ZERO,
+			raise: Chip::ZERO,
+			step: 0,
+		}
+	}
+	fn rotate(&mut self) { self.players.rotate_left(1) }
+	fn rotate_home(&mut self) { while self.players.front().unwrap().seat > self.players.back().unwrap().seat { self.rotate() } }
+	fn commit(&mut self, amount: Chip) {
+		if amount == self.commitment || amount >= self.commitment + self.raise {
+			match self.players.front_mut().unwrap().commit(amount) {
+				Some(amount) => {
+					self.committed_players.push(self.players.pop_front().unwrap());
+					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
+					else if amount >= self.commitment { self.commitment = amount; }
+				},
+				None => {
+					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
+				},
+			}
+		}
+	}
+	pub fn load_players(&mut self, players: Vec<GamePlayer>) {
+		self.players = players.into_iter().enumerate().map(|(index, player)| {
+			let mut player = RoundPlayer::new(player.token, player.stack, index);
+			player.push_card(self.deck.draw().unwrap());
+			player.push_card(self.deck.draw().unwrap());
+			player
+		}).collect();
+		self.rotate();
+		self.commit(self.rule.small_blind);
+		self.rotate();
+		self.commit(self.rule.big_blind);
+		self.rotate();
+		self.raise = self.rule.big_blind;
+	}
+}
+
+pub struct GamePlayer {
+	token: String,
+	stack: Chip,
+}
+
+impl GamePlayer {
+	pub fn new(token: String, stack: Chip) -> GamePlayer { GamePlayer { token, stack, } }
+}
+
+
+
+/*
 pub enum PlayerBetResult {
 	Short(Chip),
 	Enough,
@@ -141,3 +251,4 @@ impl Round {
 		self.raise = self.rule.big_blind;
 	}
 }
+*/
