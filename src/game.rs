@@ -126,7 +126,7 @@ impl Round {
 			}
 		}
 	}
-	pub fn load_players(&mut self, player_stacks: Vec<Chip>) {
+	pub fn load_player_stacks(&mut self, player_stacks: Vec<Chip>) {
 		self.player_seats = player_stacks.into_iter().enumerate().map(|(index, stack)| {
 			let mut player = Player::new(stack);
 			player.push_card(self.deck.draw().unwrap());
@@ -138,5 +138,6 @@ impl Round {
 		self.rotate();
 		self.commit(self.rule.big_blind);
 		self.rotate();
+		self.raise = self.rule.big_blind;
 	}
 }

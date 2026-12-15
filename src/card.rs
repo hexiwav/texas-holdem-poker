@@ -10,12 +10,12 @@ impl Suit {
 	pub const ALL: [Suit; 4] = [ Club, Diamond, Heart, Spade, ];
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RankError { OutOfRange, }
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum Rank { Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, }
 use Rank::*;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RankError { OutOfRange, }
 
 impl Rank {
 	pub const ALL: [Rank; 13] = [ Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, ];
