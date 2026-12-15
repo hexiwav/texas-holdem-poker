@@ -3,7 +3,7 @@ use texas_holdem_poker::room::*;
 #[tokio::main]
 async fn main() {
 	let address = "127.0.0.1:8419";
-	let router = axum::Router::new().route("/ws", axum::routing::get(upgrade_handler));
+	let router = axum::Router::new().route("/ws", axum::routing::get(upgrade_handler));//.route("/room/{room}/{action}");
 	let listener = tokio::net::TcpListener::bind(address).await.unwrap();
 	axum::serve(listener, router).await.unwrap();
 }

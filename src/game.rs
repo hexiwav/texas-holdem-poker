@@ -48,18 +48,18 @@ impl Player {
 		}
 	}
 	pub fn push_card(&mut self, card: Card) { self.cards.push(card) }
-	pub fn bet(&mut self, amount: Chip) -> PlayerBetResult { let total = self.stack + self.commitment; if total > amount { (self.stack, self.commitment) = (total - amount, amount); Enough } else { (self.stack, self.commitment) = (Chip::ZERO, total); Short(total) } }
+	pub fn commit(&mut self, amount: Chip) -> PlayerBetResult { let total = self.stack + self.commitment; if total > amount { (self.stack, self.commitment) = (total - amount, amount); Enough } else { (self.stack, self.commitment) = (Chip::ZERO, total); Short(total) } }
 }
 
 #[derive(Debug, Clone)]
 pub struct PlayerSeat {
-	seat: u8,
+	seat: usize,
 	player: Player,
-	alive: bool,
+	active: bool,
 }
 
 impl PlayerSeat {
-	pub fn new(seat: u8, player: Player) -> PlayerSeat { PlayerSeat { seat, player, alive: true } }
+	pub fn new(seat: usize, player: Player) -> PlayerSeat { PlayerSeat { seat, player, active: true } }
 }
 impl PartialEq for PlayerSeat {
 	fn eq(&self, other: &PlayerSeat) -> bool { self.seat.eq(&other.seat) }
@@ -92,51 +92,51 @@ impl Default for GameRule {
 #[derive(Debug)]
 pub struct Round {
 	rule: GameRule,
-	deck: DeckCards,
+	deck: Deck,
 	player_seats: VecDeque<PlayerSeat>,
 	wandering_player_seats: Vec<PlayerSeat>,
-	current_bet: Chip,
-	current_raise: Chip,
+	commitment: Chip,
+	raise: Chip,
 }
 
 impl Round {
 	pub fn new(rule: GameRule) -> Round {
 		Round {
 			rule,
-			deck: DeckCards::new(),
+			deck: Deck::new(),
 			player_seats: VecDeque::new(),
 			wandering_player_seats: vec![],
-			current_bet: Chip::ZERO,
-			current_raise: Chip::ZERO,
+			commitment: Chip::ZERO,
+			raise: Chip::ZERO,
 		}
 	}
 	fn rotate(&mut self) { self.player_seats.rotate_left(1) }
 	fn rotate_home(&mut self) { if self.player_seats.len() > 1 { while self.player_seats.front().unwrap() > self.player_seats.back().unwrap() { self.rotate(); } } }
-	fn bet(&mut self, amount: Chip) {
-		if amount == self.current_bet || amount >= self.current_bet + self.current_raise {
-			match self.player_seats.front_mut().unwrap().player.bet(amount) {
+	fn commit(&mut self, amount: Chip) {
+		if amount == self.commitment || amount >= self.commitment + self.raise {
+			match self.player_seats.front_mut().unwrap().player.commit(amount) {
 				Short(amount) => {
 					self.wandering_player_seats.push(self.player_seats.pop_front().unwrap());
-					if amount >= self.current_bet + self.current_raise { (self.current_bet, self.current_raise) = (amount, amount - self.current_bet); }
-					else if amount >= self.current_bet { self.current_bet = amount; }
+					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
+					else if amount >= self.commitment { self.commitment = amount; }
 				}
 				Enough => {
-					if amount >= self.current_bet + self.current_raise { (self.current_bet, self.current_raise) = (amount, amount - self.current_bet); }
+					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
 				}
 			}
 		}
 	}
 	pub fn load_players(&mut self, player_stacks: Vec<Chip>) {
-		self.player_seats = player_stacks.into_iter().enumerate().map(|(i, player_stack)| {
-			let mut player = Player::new(player_stack);
+		self.player_seats = player_stacks.into_iter().enumerate().map(|(index, stack)| {
+			let mut player = Player::new(stack);
 			player.push_card(self.deck.draw().unwrap());
 			player.push_card(self.deck.draw().unwrap());
-			PlayerSeat::new(i.try_into().unwrap(), player)
+			PlayerSeat::new(index, player)
 		}).collect();
 		self.rotate();
-		self.bet(self.rule.small_blind);
+		self.commit(self.rule.small_blind);
 		self.rotate();
-		self.bet(self.rule.big_blind);
+		self.commit(self.rule.big_blind);
 		self.rotate();
 	}
 }

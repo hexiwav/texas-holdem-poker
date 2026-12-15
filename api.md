@@ -92,8 +92,8 @@
   +[N] sequence
 ```
 ### Response 200 (empty)
-## In game action :: Bet
-`POST /room/<id>/bet`
+## In game action :: Commit
+`POST /room/<id>/commit`
 ### Request body (json)
 ```text
 +[O]
