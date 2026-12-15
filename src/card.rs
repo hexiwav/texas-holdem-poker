@@ -19,8 +19,8 @@ use Rank::*;
 
 impl Rank {
 	pub const ALL: [Rank; 13] = [ Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, ];
-	pub fn to_value(&self) -> usize { match self { Two => 2, Three => 3, Four => 4, Five => 5, Six => 6, Seven => 7, Eight => 8, Nine => 9, Ten => 10, Jack => 11, Queen => 12, King => 13, Ace => 14 } }
-	pub fn from_value(value: usize) -> Result<Rank, RankError> { match value { 2 => Ok(Two), 3 => Ok(Three), 4 => Ok(Four), 5 => Ok(Five), 6 => Ok(Six), 7 => Ok(Seven), 8 => Ok(Eight), 9 => Ok(Nine), 10 => Ok(Ten), 11 => Ok(Jack), 12 => Ok(Queen), 13 => Ok(King), 14 => Ok(Ace), _ => Err(RankError::OutOfRange) } }
+	pub fn to_value(&self) -> usize { match self { Two => 2, Three => 3, Four => 4, Five => 5, Six => 6, Seven => 7, Eight => 8, Nine => 9, Ten => 10, Jack => 11, Queen => 12, King => 13, Ace => 14, } }
+	pub fn from_value(value: usize) -> Result<Rank, RankError> { match value { 2 => Ok(Two), 3 => Ok(Three), 4 => Ok(Four), 5 => Ok(Five), 6 => Ok(Six), 7 => Ok(Seven), 8 => Ok(Eight), 9 => Ok(Nine), 10 => Ok(Ten), 11 => Ok(Jack), 12 => Ok(Queen), 13 => Ok(King), 14 => Ok(Ace), _ => Err(RankError::OutOfRange), } }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -119,10 +119,10 @@ impl Round {
 					self.wandering_player_seats.push(self.player_seats.pop_front().unwrap());
 					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
 					else if amount >= self.commitment { self.commitment = amount; }
-				}
+				},
 				Enough => {
 					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
-				}
+				},
 			}
 		}
 	}
