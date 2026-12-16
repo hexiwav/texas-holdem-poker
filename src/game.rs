@@ -11,6 +11,9 @@ impl Chip {
 	pub fn to_value(&self) -> u64 { self.0 }
 	pub fn from_value(value: u64) -> Chip { Chip(value) }
 }
+impl Chip {
+	fn divide(&self, devisor: usize, index: usize) -> Chip { Chip((self.0 + index as u64) / devisor as u64) }
+}
 impl std::ops::Add for Chip {
 	type Output = Chip;
 	fn add(self, other: Chip) -> Chip { Chip(self.0 + other.0) }
@@ -55,7 +58,7 @@ impl RoundPlayer {
 	pub fn new(token: String, stack: Chip, seat:usize) -> RoundPlayer {
 		RoundPlayer {
 			token,
-			cards: vec![],
+			cards: Vec::new(),
 			stack,
 			commitment: Chip::ZERO,
 			seat,
@@ -68,12 +71,17 @@ impl RoundPlayer {
 		if total > amount { (self.stack, self.commitment) = (total - amount, amount); None }
 		else { (self.stack, self.commitment) = (Chip::ZERO, total); Some(total) }
 	}
+	pub fn settle(&mut self, amount: Chip) -> Chip {
+		if self.commitment > amount { self.commitment -= amount; amount }
+		else { let amount = self.commitment; self.commitment -= amount; amount }
+	}
 }
 
 pub struct Round {
 	rule: GameRule,
 	deck: Deck,
-	players: VecDeque<RoundPlayer>,
+	active_players: VecDeque<RoundPlayer>,
+	folded_players: Vec<RoundPlayer>,
 	committed_players: Vec<RoundPlayer>,
 	commitment: Chip,
 	raise: Chip,
@@ -85,20 +93,21 @@ impl Round {
 		Round {
 			rule,
 			deck: Deck::new(),
-			players: VecDeque::new(),
-			committed_players: vec![],
+			active_players: VecDeque::new(),
+			folded_players: Vec::new(),
+			committed_players: Vec::new(),
 			commitment: Chip::ZERO,
 			raise: Chip::ZERO,
 			step: 0,
 		}
 	}
-	fn rotate(&mut self) { self.players.rotate_left(1) }
-	fn rotate_home(&mut self) { while self.players.front().unwrap().seat > self.players.back().unwrap().seat { self.rotate() } }
+	fn rotate(&mut self) { self.active_players.rotate_left(1) }
+	fn rotate_home(&mut self) { while self.active_players.front().unwrap().seat > self.active_players.back().unwrap().seat { self.rotate() } }
 	fn commit(&mut self, amount: Chip) {
 		if amount == self.commitment || amount >= self.commitment + self.raise {
-			match self.players.front_mut().unwrap().commit(amount) {
+			match self.active_players.front_mut().unwrap().commit(amount) {
 				Some(amount) => {
-					self.committed_players.push(self.players.pop_front().unwrap());
+					self.committed_players.push(self.active_players.pop_front().unwrap());
 					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
 					else if amount >= self.commitment { self.commitment = amount; }
 				},
@@ -108,8 +117,13 @@ impl Round {
 			}
 		}
 	}
+	fn fold(&mut self) {
+		let mut player = self.active_players.pop_front().unwrap();
+		player.cards = Vec::new();
+		self.folded_players.push(player);
+	}
 	pub fn load_players(&mut self, players: Vec<GamePlayer>) {
-		self.players = players.into_iter().enumerate().map(|(index, player)| {
+		self.active_players = players.into_iter().enumerate().map(|(index, player)| {
 			let mut player = RoundPlayer::new(player.token, player.stack, index);
 			player.push_card(self.deck.draw().unwrap());
 			player.push_card(self.deck.draw().unwrap());
@@ -121,6 +135,26 @@ impl Round {
 		self.commit(self.rule.big_blind);
 		self.rotate();
 		self.raise = self.rule.big_blind;
+	}
+	pub fn settle(self) -> Vec<GamePlayer> {
+		let mut players = Vec::new();
+		players.extend(self.active_players.into_iter());
+		players.extend(self.committed_players.into_iter());
+		players.extend(self.folded_players.into_iter());
+		players.sort_unstable_by_key(|player| player.seat);
+		for index in 0..players.len() { players[index].seat = index }
+		let player_best_hands: Vec<Hand> = players.iter().map(|player| player.best_hand().unwrap()).collect();
+		players.sort_unstable_by_key(|player| (std::cmp::Reverse(player_best_hands[player.seat]), player.commitment, std::cmp::Reverse(player.seat)));
+		let mut group_tail = 0;
+		for index in 0..players.len() {
+			while group_tail < players.len() && player_best_hands[players[index].seat] == player_best_hands[players[group_tail].seat] { group_tail += 1 }
+			let amount = players[index].commitment;
+			let chip = players.iter_mut().fold(Chip::ZERO, |chip, player| { player.settle(amount) });
+			let group_len = group_tail - index;
+			for group_index in 0..group_len { players[index + group_index].stack += chip.divide(group_len, group_index) }
+		}
+		players.sort_unstable_by_key(|player| player.seat);
+		players.into_iter().map(|player| GamePlayer { token: player.token, stack: player.stack, }).collect()
 	}
 }
 
