@@ -22,8 +22,32 @@
     +[N] initial_stack
     +[N] big_blind
     +[N] small_blind
-  IF type == "game_state":
-  +[ ] TBD
+  IF type == "round_state":
+  +[O] round_state
+    +[L] players
+      +[O]
+        +[S] name
+        +[S] state : one of 'Active', 'Folded', 'Committed'
+        +[N] stack
+        +[N] commitment
+        +[N] seat
+    +[N] commitment : the current table commitment
+    +[N] raise : the min raise, valid raise should >= commitment + raise
+  +[O] player_state
+    +[L] cards : first two cards are the hole cards, the others are table cards; length range [2, 7]
+      +[O]
+        +[S] suit : one of 'Club', 'Diamond', 'Heart', 'Spade'
+        +[N] rank : 2 ~ 14, where 11 ~ 14 = J Q K A
+    +[N] stack
+    +[N] commitment
+    +[N] seat
+  IF type == "round_result":
+  +[O] round_result
+    +[L] players
+      +[O]
+        +[S] name
+        +[N] stack
+        +[N] seat
 ```
 # Remote Procedure Call (RPC)
 ## Join room
@@ -39,7 +63,7 @@
   +[L] player_list
     +[O]
       +[S] name
-	  +[B] is_owner
+      +[B] is_owner
   +[O] game_rule
     +[N] initial_stack
     +[N] big_blind
