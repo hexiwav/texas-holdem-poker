@@ -17,6 +17,7 @@
   +[L] player_list
     +[O]
       +[S] name
+      +[S] role : one of 'Administrator' / 'Player' / 'Spectator'
   IF type == "game_rule":
   +[O] game_rule
     +[N] initial_stack
@@ -41,6 +42,7 @@
     +[N] stack
     +[N] commitment
     +[N] seat
+	+[N] sequence : >0 if this player needs to action
   IF type == "round_result":
   +[O] round_result
     +[L] players
@@ -63,7 +65,7 @@
   +[L] player_list
     +[O]
       +[S] name
-      +[B] is_owner
+      +[S] role : one of 'Administrator' / 'Player' / 'Spectator'
   +[O] game_rule
     +[N] initial_stack
     +[N] big_blind
