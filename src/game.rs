@@ -64,7 +64,7 @@ impl RoundPlayer {
 			seat,
 		}
 	}
-	pub fn push_card(&mut self, card: Card) { self.cards.push(card) }
+	pub fn push(&mut self, card: Card) { self.cards.push(card) }
 	pub fn best_hand(&self) -> Option<Hand> { self.cards.iter().copied().combinations(5).map(|combination| Hand::new(combination.try_into().ok().unwrap())).max() }
 	pub fn commit(&mut self, amount: Chip) -> Option<Chip> {
 		let total = self.stack + self.commitment;
@@ -77,9 +77,14 @@ impl RoundPlayer {
 	}
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RoundStage { Load, Flop, Turn, River, }
+use RoundStage::*;
+
 pub struct Round {
 	rule: GameRule,
 	deck: Deck,
+	stage: RoundStage,
 	active_players: VecDeque<RoundPlayer>,
 	folded_players: Vec<RoundPlayer>,
 	committed_players: Vec<RoundPlayer>,
@@ -93,6 +98,7 @@ impl Round {
 		Round {
 			rule,
 			deck: Deck::new(),
+			stage: Load,
 			active_players: VecDeque::new(),
 			folded_players: Vec::new(),
 			committed_players: Vec::new(),
@@ -101,9 +107,24 @@ impl Round {
 			step: 0,
 		}
 	}
-	fn rotate(&mut self) { self.active_players.rotate_left(1) }
+	fn rotate(&mut self) { self.step += 1; self.active_players.rotate_left(1) }
 	fn rotate_home(&mut self) { while self.active_players.front().unwrap().seat > self.active_players.back().unwrap().seat { self.rotate() } }
-	fn commit(&mut self, amount: Chip) {
+	fn deal(&mut self) { let card = self.deck.draw().unwrap(); for player in &mut self.active_players { player.push(card) } for player in &mut self.committed_players { player.push(card) } }
+	pub fn load(&mut self, players: Vec<GamePlayer>) {
+		self.active_players = players.into_iter().enumerate().map(|(index, player)| {
+			let mut player = RoundPlayer::new(player.token, player.stack, index);
+			player.push(self.deck.draw().unwrap());
+			player.push(self.deck.draw().unwrap());
+			player
+		}).collect();
+		self.stage = Load;
+		self.rotate();
+		self.commit(self.rule.small_blind);
+		self.commit(self.rule.big_blind);
+		self.raise = self.rule.big_blind;
+		self.step = 0;
+	}
+	pub fn commit(&mut self, amount: Chip) {
 		if amount == self.commitment || amount >= self.commitment + self.raise {
 			match self.active_players.front_mut().unwrap().commit(amount) {
 				Some(amount) => {
@@ -112,29 +133,27 @@ impl Round {
 					else if amount >= self.commitment { self.commitment = amount; }
 				},
 				None => {
+					self.rotate();
 					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
 				},
 			}
 		}
 	}
-	fn fold(&mut self) {
+	pub fn fold(&mut self) {
 		let mut player = self.active_players.pop_front().unwrap();
 		player.cards = Vec::new();
 		self.folded_players.push(player);
 	}
-	pub fn load_players(&mut self, players: Vec<GamePlayer>) {
-		self.active_players = players.into_iter().enumerate().map(|(index, player)| {
-			let mut player = RoundPlayer::new(player.token, player.stack, index);
-			player.push_card(self.deck.draw().unwrap());
-			player.push_card(self.deck.draw().unwrap());
-			player
-		}).collect();
-		self.rotate();
-		self.commit(self.rule.small_blind);
-		self.rotate();
-		self.commit(self.rule.big_blind);
-		self.rotate();
-		self.raise = self.rule.big_blind;
+	pub fn end(&mut self) -> bool {
+		while self.active_players.len() <= 1 || (self.step >= self.active_players.len() && self.active_players.front().unwrap().commitment == self.commitment) {
+			match self.stage {
+				Load => { self.deal(); self.deal(); self.deal(); self.rotate_home(); self.stage = Flop; }
+				Flop => { self.deal(); self.rotate_home(); self.stage = Turn; }
+				Turn => { self.deal(); self.rotate_home(); self.stage = River; }
+				River => { return true; }
+			}
+		}
+		false
 	}
 	pub fn settle(self) -> Vec<GamePlayer> {
 		let mut players = Vec::new();
