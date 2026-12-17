@@ -12,7 +12,9 @@
 +[O]
   +[S] type
   IF type == "authentication":
-  +[S] token: session token, use it in RPC
+  +[S] token : session token, use it in RPC
+  IF type == "authentication_failed":
+  +[S] reason
   IF type == "room_players":
   +[L] players
     +[O]
