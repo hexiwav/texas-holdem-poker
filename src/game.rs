@@ -55,7 +55,7 @@ pub struct RoundPlayer {
 }
 
 impl RoundPlayer {
-	pub fn new(token: String, stack: Chip, seat:usize) -> RoundPlayer {
+	pub fn new(token: String, stack: Chip, seat: usize) -> RoundPlayer {
 		RoundPlayer {
 			token,
 			cards: Vec::new(),
@@ -168,7 +168,7 @@ impl Round {
 		for index in 0..players.len() {
 			while group_tail < players.len() && player_best_hands[players[index].seat] == player_best_hands[players[group_tail].seat] { group_tail += 1 }
 			let amount = players[index].commitment;
-			let chip = players.iter_mut().fold(Chip::ZERO, |chip, player| { player.settle(amount) });
+			let chip = players.iter_mut().fold(Chip::ZERO, |chip, player| { chip + player.settle(amount) });
 			let group_len = group_tail - index;
 			for group_index in 0..group_len { players[index + group_index].stack += chip.divide(group_len, group_index) }
 		}
@@ -186,122 +186,12 @@ impl GamePlayer {
 	pub fn new(token: String, stack: Chip) -> GamePlayer { GamePlayer { token, stack, } }
 }
 
-
-
-/*
-pub enum PlayerBetResult {
-	Short(Chip),
-	Enough,
-}
-use PlayerBetResult::*;
-
-#[derive(Debug, Clone)]
-pub struct Player {
-	cards: PlayerCards,
-	stack: Chip,
-	commitment: Chip,
-}
-
-impl Player {
-	pub fn new(stack: Chip) -> Player {
-		Player {
-			cards: PlayerCards::new(),
-			stack,
-			commitment: Chip::ZERO,
-		}
-	}
-	pub fn push_card(&mut self, card: Card) { self.cards.push(card) }
-	pub fn commit(&mut self, amount: Chip) -> PlayerBetResult { let total = self.stack + self.commitment; if total > amount { (self.stack, self.commitment) = (total - amount, amount); Enough } else { (self.stack, self.commitment) = (Chip::ZERO, total); Short(total) } }
-}
-
-#[derive(Debug, Clone)]
-pub struct PlayerSeat {
-	seat: usize,
-	player: Player,
-	active: bool,
-}
-
-impl PlayerSeat {
-	pub fn new(seat: usize, player: Player) -> PlayerSeat { PlayerSeat { seat, player, active: true } }
-}
-impl PartialEq for PlayerSeat {
-	fn eq(&self, other: &PlayerSeat) -> bool { self.seat.eq(&other.seat) }
-}
-impl Eq for PlayerSeat {}
-impl PartialOrd for PlayerSeat {
-	fn partial_cmp(&self, other: &PlayerSeat) -> Option<Ordering> { Some(self.cmp(&other)) }
-}
-impl Ord for PlayerSeat {
-	fn cmp(&self, other: &PlayerSeat) -> Ordering { self.seat.cmp(&other.seat) }
-}
-
-#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
-pub struct GameRule {
-	initial_stack: Chip,
-	big_blind: Chip,
-	small_blind: Chip,
-}
-
-impl Default for GameRule {
-	fn default() -> GameRule {
-		GameRule {
-			initial_stack: Chip::from_value(1000u64),
-			big_blind: Chip::from_value(10u64),
-			small_blind: Chip::from_value(5u64),
-		}
-	}
-}
-
-#[derive(Debug)]
-pub struct Round {
+pub struct Game {
 	rule: GameRule,
-	deck: Deck,
-	player_seats: VecDeque<PlayerSeat>,
-	wandering_player_seats: Vec<PlayerSeat>,
-	commitment: Chip,
-	raise: Chip,
+	round: Round,
 }
 
-impl Round {
-	pub fn new(rule: GameRule) -> Round {
-		Round {
-			rule,
-			deck: Deck::new(),
-			player_seats: VecDeque::new(),
-			wandering_player_seats: vec![],
-			commitment: Chip::ZERO,
-			raise: Chip::ZERO,
-		}
-	}
-	fn rotate(&mut self) { self.player_seats.rotate_left(1) }
-	fn rotate_home(&mut self) { if self.player_seats.len() > 1 { while self.player_seats.front().unwrap() > self.player_seats.back().unwrap() { self.rotate(); } } }
-	fn commit(&mut self, amount: Chip) {
-		if amount == self.commitment || amount >= self.commitment + self.raise {
-			match self.player_seats.front_mut().unwrap().player.commit(amount) {
-				Short(amount) => {
-					self.wandering_player_seats.push(self.player_seats.pop_front().unwrap());
-					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
-					else if amount >= self.commitment { self.commitment = amount; }
-				},
-				Enough => {
-					if amount >= self.commitment + self.raise { (self.commitment, self.raise) = (amount, amount - self.commitment); }
-				},
-			}
-		}
-	}
-	pub fn load_player_stacks(&mut self, player_stacks: Vec<Chip>) {
-		self.player_seats = player_stacks.into_iter().enumerate().map(|(index, stack)| {
-			let mut player = Player::new(stack);
-			player.push_card(self.deck.draw().unwrap());
-			player.push_card(self.deck.draw().unwrap());
-			PlayerSeat::new(index, player)
-		}).collect();
-		self.rotate();
-		self.commit(self.rule.small_blind);
-		self.rotate();
-		self.commit(self.rule.big_blind);
-		self.rotate();
-		self.raise = self.rule.big_blind;
-	}
+impl Game {
+	pub fn new(rule: GameRule) -> Game { Game { rule, round: Round::new(rule) } }
+	pub fn load(&mut self, tokens: Vec<String>) { self.round.load(tokens.into_iter().map(|token| GamePlayer { token, stack: self.rule.initial_stack }).collect()) }
 }
-*/
