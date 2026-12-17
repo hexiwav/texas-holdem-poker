@@ -13,8 +13,8 @@
   +[S] type
   IF type == "authentication":
   +[S] token: session token, use it in RPC
-  IF type == "player_list":
-  +[L] player_list
+  IF type == "room_players":
+  +[L] players
     +[O]
       +[S] name
       +[S] role : one of 'Administrator' / 'Player' / 'Spectator'
