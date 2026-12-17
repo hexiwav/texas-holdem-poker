@@ -37,19 +37,23 @@
     +[N] commitment : the current table commitment
     +[N] raise : the min raise, valid raise should >= commitment + raise
   +[O] player_state
-    +[L] cards : first two cards are the hole cards, the others are table cards; length range [2, 7]
+    +[L] cards : first two cards are the hole cards, the others are table cards; folded players & spectator len 0, active player len [2,7]
       +[O]
         +[S] suit : one of 'Club', 'Diamond', 'Heart', 'Spade'
         +[N] rank : 2 ~ 14, where 11 ~ 14 = J Q K A
     +[N] stack
     +[N] commitment
     +[N] seat
-	+[N] sequence : >0 if this player needs to action
+    +[N] sequence : >0 if this player needs to action
   IF type == "round_result":
   +[O] round_result
     +[L] players
       +[O]
         +[S] name
+        +[L] cards : first two cards are the hole cards, the others are table cards; folded players & spectator len 0, active player len [2,7]
+          +[O]
+            +[S] suit : one of 'Club', 'Diamond', 'Heart', 'Spade'
+            +[N] rank : 2 ~ 14, where 11 ~ 14 = J Q K A
         +[N] stack
         +[N] seat
 ```
@@ -142,5 +146,5 @@
 ### Response 404 Not Fount (text)
 - Calling undefined room method
 ### Response 409 Conflict (text)
-- Calling `fold` or `bet` with incorrect `sequence`
-- Calling `bet` with incorrect `amount`
+- Calling `fold` or `commit` with incorrect `sequence`
+- Calling `commit` with incorrect `amount`
