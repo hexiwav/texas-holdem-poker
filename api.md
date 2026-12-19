@@ -1,6 +1,6 @@
 ## 1. 連線與生命週期規則
 
-- **端點**：`GET /ws/room/{room_id}`（WebSocket 升級）
+- **端點**：`GET /room/{room_id}`（WebSocket 升級）
 - **進房即觀戰**：房間不存在時自動建立；連上後預設為**旁觀者**，伺服器立刻推送一次最新 `state`。
 - **入座與離座**：旁觀者發送 `join`（房內不重名 `name` + 正整數 `stack`）即可入座；對局中入座者狀態為 `waiting`，下一局開始發牌。發送 `leave` 退回旁觀者（對局中自動棄牌）。
 - **斷線處理**：對局中斷開連線視為自動 `fold` 並離座，避免整桌卡死。
@@ -51,9 +51,6 @@
 ```json
 {
   "type": "state",
-  "room_id": "1",
-  "blinds": { "small": 10, "big": 20 },
-  "spectator_count": 2,
   "you": {
     "seat": 1,
     "name": "Alice",
@@ -69,15 +66,12 @@
     { "seat": 2, "name": "Carol", "stack": 700, "commitment": 300, "status": "active" }
   ],
   "game": {
-    "hand_id": 3,
-    "pots": [
-      { "amount": 300, "eligible_seats": [0, 1, 2] },
-      { "amount": 400, "eligible_seats": [1, 2] }
-    ],
+    "round_id": 3,
     "table_commitment": 300,
     "min_raise": 200,
-    "dealer_seat": 0,
+    "button_seat": 0,
     "acting_seat": 1,
+    "game_rules": { "small_blind": 10, "big_blind": 20 },
     "community_cards": [
       { "suit": "Club", "rank": 10 },
       { "suit": "Diamond", "rank": 7 },
@@ -90,38 +84,36 @@
 - **旁觀者視角**：`you` 為 `{ "seat": null, "name": null, "hole_cards": null, "sequence": 0 }`。
 - **未開局 / 等待下一局**：`game` 為 `null`。
 - **`players[].status`**：`"waiting"`（局中入座等下局）| `"active"` | `"folded"` | `"all_in"`。
-- **主池與邊池（`game.pots`）**：`pots[0]` 為主池，`pots[1..]` 為邊池，`eligible_seats` 為有資格爭奪該池的未棄牌座位。
 
-### 4.2 `hand_result`（單手牌結算時推播一次）
+### 4.2 `result`（單手牌結算時推播一次）
 
 ```json
 {
-  "type": "hand_result",
-  "hand_id": 3,
-  "community_cards": [
-    { "suit": "Club", "rank": 10 },
-    { "suit": "Diamond", "rank": 7 },
-    { "suit": "Heart", "rank": 2 },
-    { "suit": "Spade", "rank": 9 },
-    { "suit": "Club", "rank": 4 }
+  "type": "result",
+  "players": [
+    { "seat": 0, "name": "Bob", "delta": 600, "stack": 700, "status": "all_in", "hole_cards": [{ "suit": "Club", "rank": 12 }, { "suit": "Heart", "rank": 12 }] },
+    { "seat": 1, "name": "Alice", "delta": -300, "stack": 700, "status": "active", "hole_cards": [{ "suit": "Heart", "rank": 14 }, { "suit": "Spade", "rank": 13 }] },
+    { "seat": 2, "name": "Carol", "delta": -300, "stack": 700, "status": "folded", "hole_cards": [] }
   ],
-  "revealed_hands": [
-    { "seat": 0, "cards": [{ "suit": "Club", "rank": 12 }, { "suit": "Heart", "rank": 12 }] },
-    { "seat": 1, "cards": [{ "suit": "Heart", "rank": 14 }, { "suit": "Spade", "rank": 13 }] }
-  ],
-  "pot_awards": [
-    { "pot_index": 0, "amount": 300, "winner_seats": [0] },
-    { "pot_index": 1, "amount": 400, "winner_seats": [1, 2] }
-  ],
-  "deltas": [
-    { "seat": 0, "name": "Bob", "delta": 200, "stack": 300 },
-    { "seat": 1, "name": "Alice", "delta": -100, "stack": 900 },
-    { "seat": 2, "name": "Carol", "delta": -100, "stack": 900 }
-  ]
+  "game": {
+    "round_id": 3,
+    "table_commitment": 300,
+    "button_seat": 0,
+    "game_rules": { "small_blind": 10, "big_blind": 20 },
+    "community_cards": [
+      { "suit": "Club", "rank": 10 },
+      { "suit": "Diamond", "rank": 7 },
+      { "suit": "Heart", "rank": 2 },
+      { "suit": "Spade", "rank": 9 },
+      { "suit": "Club", "rank": 4 }
+    ]
+  }
 }
 ```
 
-> 推送 `hand_result` 後，伺服器緊接著推送一次 `game: null` 的 `state`（並將 `stack == 0` 的玩家退回旁觀者），房間隨即進入可開下一局狀態。
+`cannot understand the following sentence, is 'game' nullable? why? i think with only sending result, every client should know the round ended.`
+> 推送 `result` 後，伺服器緊接著推送一次 `game: null` 的 `state`（並將 `stack == 0` 的玩家退回旁觀者），房間隨即進入可開下一局狀態。
+`maybe you should define the 'state' schema for when the game is not running???`
 
 ### 4.3 `chat`（房間聊天廣播給全員，含旁觀者）
 
