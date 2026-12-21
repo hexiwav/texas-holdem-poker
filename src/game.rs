@@ -209,18 +209,9 @@ impl Game {
 	pub fn get_button(&self) -> Option<Token> { self.button }
 	pub fn get_acting(&self) -> Option<Token> { if (self.round.active_players.len()) > 0 { Some(self.round.active_players[0].token) } else { None } }
 	pub fn get_player(&self, token: Token) -> Option<&RoundPlayer> {
-		match self.round.active_players.iter().find(|&player| player.token == token) {
-			Some(player) => return Some(player),
-			None => {},
-		}
-		match self.round.committed_players.iter().find(|&player| player.token == token) {
-			Some(player) => return Some(player),
-			None => {},
-		}
-		match self.round.folded_players.iter().find(|&player| player.token == token) {
-			Some(player) => return Some(player),
-			None => {},
-		}
+		if let Some(player) = self.round.active_players.iter().find(|&player| player.token == token) { return Some(player) }
+		if let Some(player) = self.round.committed_players.iter().find(|&player| player.token == token) { return Some(player) }
+		if let Some(player) = self.round.folded_players.iter().find(|&player| player.token == token) { return Some(player) }
 		None
 	}
 	pub fn get_hole_cards(&self, token: Token) -> Vec<Card> {
