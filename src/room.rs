@@ -1,4 +1,12 @@
 use crate::game::*;
+use rand::Rng;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Token(u64);
+
+impl Token {
+	pub fn new() -> Token { Token(rand::rng().next_u64()) }
+}
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]

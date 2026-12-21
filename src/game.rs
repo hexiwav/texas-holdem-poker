@@ -1,4 +1,5 @@
 use crate::card::*;
+use crate::room::*;
 use itertools::Itertools;
 use std::collections::VecDeque;
 
@@ -10,9 +11,7 @@ impl Chip {
 	pub const ZERO: Chip = Chip(0u64);
 	pub fn to_value(&self) -> u64 { self.0 }
 	pub fn from_value(value: u64) -> Chip { Chip(value) }
-}
-impl Chip {
-	fn divide(&self, devisor: usize, index: usize) -> Chip { Chip((self.0 + index as u64) / devisor as u64) }
+	pub fn divide(&self, devisor: usize, index: usize) -> Chip { Chip((self.0 + index as u64) / devisor as u64) }
 }
 impl std::ops::Add for Chip {
 	type Output = Chip;
@@ -47,7 +46,7 @@ impl GameRule {
 }
 
 pub struct RoundPlayer {
-	token: String,
+	token: Token,
 	cards: Vec<Card>,
 	stack: Chip,
 	commitment: Chip,
@@ -55,7 +54,7 @@ pub struct RoundPlayer {
 }
 
 impl RoundPlayer {
-	pub fn new(token: String, stack: Chip, seat: usize) -> RoundPlayer {
+	pub fn new(token: Token, stack: Chip, seat: usize) -> RoundPlayer {
 		RoundPlayer {
 			token,
 			cards: Vec::new(),
@@ -75,6 +74,8 @@ impl RoundPlayer {
 		if self.commitment > amount { self.commitment -= amount; amount }
 		else { let amount = self.commitment; self.commitment -= amount; amount }
 	}
+	pub fn get_hole_cards(&self) -> Vec<Card> { self.cards[..2].to_vec() }
+	pub fn get_community_cards(&self) -> Vec<Card> { self.cards[2..].to_vec() }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -86,8 +87,8 @@ pub struct Round {
 	deck: Deck,
 	stage: RoundStage,
 	active_players: VecDeque<RoundPlayer>,
-	folded_players: Vec<RoundPlayer>,
 	committed_players: Vec<RoundPlayer>,
+	folded_players: Vec<RoundPlayer>,
 	commitment: Chip,
 	raise: Chip,
 	step: usize,
@@ -100,8 +101,8 @@ impl Round {
 			deck: Deck::new(),
 			stage: Load,
 			active_players: VecDeque::new(),
-			folded_players: Vec::new(),
 			committed_players: Vec::new(),
+			folded_players: Vec::new(),
 			commitment: Chip::ZERO,
 			raise: Chip::ZERO,
 			step: 0,
@@ -178,20 +179,65 @@ impl Round {
 }
 
 pub struct GamePlayer {
-	token: String,
+	token: Token,
 	stack: Chip,
 }
 
 impl GamePlayer {
-	pub fn new(token: String, stack: Chip) -> GamePlayer { GamePlayer { token, stack, } }
+	pub fn new(token: Token, stack: Chip) -> GamePlayer { GamePlayer { token, stack, } }
 }
 
 pub struct Game {
 	rule: GameRule,
 	round: Round,
+	step: usize,
+	button: Option<Token>,
 }
 
 impl Game {
-	pub fn new(rule: GameRule) -> Game { Game { rule, round: Round::new(rule) } }
-	pub fn load(&mut self, tokens: Vec<String>) { self.round.load(tokens.into_iter().map(|token| GamePlayer { token, stack: self.rule.initial_stack }).collect()) }
+	pub fn new(rule: GameRule) -> Game { Game { rule, round: Round::new(rule), step: 0, button: None } }
+	pub fn load(&mut self, tokens: Vec<Token>) {
+		if tokens.len() > 1 {
+			self.button = Some(tokens[0]);
+			self.round.load(tokens.into_iter().map(|token| GamePlayer { token, stack: self.rule.initial_stack }).collect());
+		}
+	}
+	pub fn commit(&mut self, amount: Chip) { self.round.commit(amount); }
+	pub fn get_step(&self) -> usize { self.step }
+	pub fn get_commitment(&self) -> Chip { self.round.commitment }
+	pub fn get_raise(&self) -> Chip { self.round.raise }
+	pub fn get_button(&self) -> Option<Token> { self.button }
+	pub fn get_acting(&self) -> Option<Token> { if (self.round.active_players.len()) > 0 { Some(self.round.active_players[0].token) } else { None } }
+	pub fn get_player(&self, token: Token) -> Option<&RoundPlayer> {
+		match self.round.active_players.iter().find(|&player| player.token == token) {
+			Some(player) => return Some(player),
+			None => {},
+		}
+		match self.round.committed_players.iter().find(|&player| player.token == token) {
+			Some(player) => return Some(player),
+			None => {},
+		}
+		match self.round.folded_players.iter().find(|&player| player.token == token) {
+			Some(player) => return Some(player),
+			None => {},
+		}
+		None
+	}
+	pub fn get_hole_cards(&self, token: Token) -> Vec<Card> {
+		match self.get_player(token) {
+			Some(player) => player.get_hole_cards(),
+			None => Vec::new(),
+		}
+	}
+	pub fn get_community_cards(&self) -> Vec<Card> {
+		if (self.round.active_players.len()) > 0 {
+			self.round.active_players[0].get_community_cards()
+		} else {
+			Vec::new()
+		}
+	}
+}
+
+pub enum GameResult {
+	
 }
