@@ -111,9 +111,7 @@
 }
 ```
 
-`cannot understand the following sentence, is 'game' nullable? why? i think with only sending result, every client should know the round ended.`
 > 推送 `result` 後，伺服器緊接著推送一次 `game: null` 的 `state`（並將 `stack == 0` 的玩家退回旁觀者），房間隨即進入可開下一局狀態。
-`maybe you should define the 'state' schema for when the game is not running???`
 
 ### 4.3 `chat`（房間聊天廣播給全員，含旁觀者）
 
