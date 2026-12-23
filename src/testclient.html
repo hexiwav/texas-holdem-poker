@@ -1,31 +1,15 @@
-<textarea id="wst"></textarea>
-<input type="button" value="ws send" onclick="ws.send(wst.value);">
-<code id="wso"></code>
-
-<label id="httpl" for="https">http://localhost:8419/</label>
-<input id="https" value="room/hello/join" />
-<textarea id="httpt">{"token":"fewa"}</textarea>
-<input id="httpb" type="button" value="http send">
-<code id="httpo"></code>
-
+<input id="room_id" value="1">
+<button onclick="connect()">connect</button>
+<textarea id="message"></textarea>
+<button onclick="ws.send(message.value)">send</button>
+<pre id="output"></pre>
 <script>
-const ws = new WebSocket("ws://127.0.0.1:8419/ws");
-
-ws.onopen = () => {
-  wso.innerText += ("connected\n");
-};
-
-ws.onmessage = e => wso.innerText += ("reply:"+e.data+"\n");
-ws.onerror = e => wso.innerText += ("error:"+e+"\n");
-ws.onclose = e => wso.innerText += ("closed:"+e.code+","+e.reason+"\n");
-
-httpb.onclick = async () => {
-let response = await fetch(httpl.textContent + https.value, {method:"POST",headers:{"content-type":"application/json"},body:httpt.value})
-
-console.log(response);
-{
-httpo.innerText += ("["+response.status+" "+response.statusText+"]"+(await response.text())+"\n");
-}
+let ws;
+const connect = () => {
+ws = new WebSocket(`ws://${location.host}/room/${room_id.value}`);
+ws.onopen = () => output.textContent += "connected\n";
+ws.onmessage = event => output.textContent += event.data + "\n";
+ws.onerror = () => output.textContent += "error\n";
+ws.onclose = event => output.textContent += `closed ${event.code} ${event.reason} ${event.wasClean}\n`;
 };
 </script>
-

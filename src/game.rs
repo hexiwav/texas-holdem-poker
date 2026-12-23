@@ -30,7 +30,6 @@ impl std::ops::SubAssign for Chip {
 
 #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct GameRule {
-	initial_stack: Chip,
 	big_blind: Chip,
 	small_blind: Chip,
 }
@@ -38,7 +37,6 @@ pub struct GameRule {
 impl GameRule {
 	fn new() -> GameRule {
 		GameRule {
-			initial_stack: Chip::from_value(1000),
 			big_blind: Chip::from_value(10),
 			small_blind: Chip::from_value(5),
 		}
