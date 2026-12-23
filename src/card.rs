@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 use rand::seq::SliceRandom;
 
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Suit { Club, Diamond, Heart, Spade, }
 use Suit::*;
 
@@ -9,7 +9,7 @@ impl Suit {
 	pub const ALL: [Suit; 4] = [ Club, Diamond, Heart, Spade, ];
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Rank { Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten, Jack, Queen, King, Ace, }
 use Rank::*;
 
@@ -22,7 +22,7 @@ impl Rank {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum RankError { OutOfRange, }
 
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Card { suit: Suit, rank: Rank, }
 
 impl Card {
@@ -32,11 +32,11 @@ impl PartialOrd for Card {
 	fn partial_cmp(&self, other: &Card) -> Option<Ordering> { if self.rank == other.rank { if self.suit == other.suit { Some(Ordering::Equal) } else { None } } else { Some(self.rank.cmp(&other.rank)) } }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum HandCategory { HighCard, OnePair, TwoPair, ThreeOfAKind, Straight, Flush, FullHouse, FourOfAKind, StraightFlush, }
 use HandCategory::*;
 
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy)]
 pub struct Hand { category: HandCategory, cards: [Card; 5], }
 
 impl Hand {

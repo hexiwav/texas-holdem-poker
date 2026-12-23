@@ -8,36 +8,35 @@ impl Token {
 	pub fn new() -> Token { Token(rand::rng().next_u64()) }
 }
 
-#[derive(Default, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-pub struct GameRuleUpdate {
-	initial_stack: Option<Chip>,
-	big_blind: Option<Chip>,
-	small_blind: Option<Chip>,
+pub struct RoomPlayer {
+	token: Token,
+	name: String,
+	seat: Option<usize>,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-pub enum ClientMessage {
-	CreateRoom,
-	JoinRoom { id: u64, token: String, },
-	UpdateGameRule { update: GameRuleUpdate, },
-	StartGame,
-	Fold { sequence: u64, },
-	Bet { sequence: u64, amount: Chip, },
+impl RoomPlayer {
+	pub fn new(name: &str) -> RoomPlayer {
+		RoomPlayer {
+			token: Token::new(),
+			name: name.to_string(),
+			seat: None,
+		}
+	}
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-pub enum ServerErrorMessage {
-	InvalidArgument(String),
+pub struct Room {
+	players: Vec<RoomPlayer>,
+	rule: GameRule,
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-pub enum ServerMessage {
-	RoomCreated { id: u64, token: String, },
-	RoomJoined { token: String, },
-	GameRuleUpdated { rule: GameRule, },
-	GameStarted,
-	GameUpdated,
-	GameEnded,
-	Error { error: ServerErrorMessage, },
+impl Room {
+	pub fn new() -> Room {
+		Room {
+			players: Vec::new(),
+			rule: GameRule::new(),
+		}
+	}
+	pub fn push(&mut self, name: &str) -> Token { self.players.push(RoomPlayer::new(name)); self.players.last().unwrap().token }
+	pub fn query(&self, name: &str) -> Option<Token> { match self.players.iter().find(|player| player.name == name) { Some(player) => Some(player.token), None => None, } }
+	pub fn load(&mut self, name: &str) -> Token { match self.query(name) { Some(token) => token, None => self.push(name) } }
 }

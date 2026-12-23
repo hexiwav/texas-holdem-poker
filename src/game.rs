@@ -3,8 +3,7 @@ use crate::room::*;
 use itertools::Itertools;
 use std::collections::VecDeque;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
-#[serde(transparent)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Chip(u64);
 
 impl Chip {
@@ -28,14 +27,14 @@ impl std::ops::SubAssign for Chip {
 	fn sub_assign(&mut self, other: Chip) { self.0 -= other.0 }
 }
 
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy)]
 pub struct GameRule {
 	big_blind: Chip,
 	small_blind: Chip,
 }
 
 impl GameRule {
-	fn new() -> GameRule {
+	pub fn new() -> GameRule {
 		GameRule {
 			big_blind: Chip::from_value(10),
 			small_blind: Chip::from_value(5),
