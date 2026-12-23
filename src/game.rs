@@ -45,11 +45,17 @@ impl GameRule {
 	}
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum RoundPlayerStage { Active, Committed, Folded, }
+use RoundPlayerStage::*;
+
+#[derive(Clone)]
 pub struct RoundPlayer {
 	token: Token,
 	cards: Vec<Card>,
 	stack: Chip,
 	commitment: Chip,
+	stage: RoundPlayerStage,
 	seat: usize,
 }
 
@@ -60,6 +66,7 @@ impl RoundPlayer {
 			cards: Vec::new(),
 			stack,
 			commitment: Chip::ZERO,
+			stage: Active,
 			seat,
 		}
 	}
@@ -68,7 +75,10 @@ impl RoundPlayer {
 	pub fn commit(&mut self, amount: Chip) -> Option<Chip> {
 		let total = self.stack + self.commitment;
 		if total > amount { (self.stack, self.commitment) = (total - amount, amount); None }
-		else { (self.stack, self.commitment) = (Chip::ZERO, total); Some(total) }
+		else { (self.stack, self.commitment) = (Chip::ZERO, total); self.stage = Committed; Some(total) }
+	}
+	pub fn fold(&mut self) {
+		self.stage = Folded;
 	}
 	pub fn settle(&mut self, amount: Chip) -> Chip {
 		if self.commitment > amount { self.commitment -= amount; amount }
@@ -110,7 +120,7 @@ impl Round {
 	}
 	fn rotate(&mut self) { self.step += 1; self.active_players.rotate_left(1) }
 	fn rotate_home(&mut self) { while self.active_players.front().unwrap().seat > self.active_players.back().unwrap().seat { self.rotate() } }
-	fn deal(&mut self) { let card = self.deck.draw().unwrap(); for player in &mut self.active_players { player.push(card) } for player in &mut self.committed_players { player.push(card) } }
+	fn deal(&mut self) { let card = self.deck.draw().unwrap(); for player in self.active_players.iter_mut().chain(self.committed_players.iter_mut()) { player.push(card) } }
 	pub fn load(&mut self, players: Vec<GamePlayer>) {
 		self.active_players = players.into_iter().enumerate().map(|(index, player)| {
 			let mut player = RoundPlayer::new(player.token, player.stack, index);
@@ -196,39 +206,35 @@ pub struct Game {
 
 impl Game {
 	pub fn new(rule: GameRule) -> Game { Game { rule, round: Round::new(rule), step: 0, button: None } }
-	pub fn load(&mut self, tokens: Vec<Token>) {
-		if tokens.len() > 1 {
-			self.button = Some(tokens[0]);
-			self.round.load(tokens.into_iter().map(|token| GamePlayer { token, stack: self.rule.initial_stack }).collect());
+	pub fn load(&mut self, players: Vec<GamePlayer>) {
+		if players.len() > 1 {
+			self.button = Some(players[0].token);
+			self.round.load(players);
 		}
 	}
-	pub fn commit(&mut self, amount: Chip) { self.round.commit(amount); }
-	pub fn get_step(&self) -> usize { self.step }
-	pub fn get_commitment(&self) -> Chip { self.round.commitment }
-	pub fn get_raise(&self) -> Chip { self.round.raise }
-	pub fn get_button(&self) -> Option<Token> { self.button }
-	pub fn get_acting(&self) -> Option<Token> { if (self.round.active_players.len()) > 0 { Some(self.round.active_players[0].token) } else { None } }
-	pub fn get_player(&self, token: Token) -> Option<&RoundPlayer> {
-		if let Some(player) = self.round.active_players.iter().find(|&player| player.token == token) { return Some(player) }
-		if let Some(player) = self.round.committed_players.iter().find(|&player| player.token == token) { return Some(player) }
-		if let Some(player) = self.round.folded_players.iter().find(|&player| player.token == token) { return Some(player) }
-		None
-	}
-	pub fn get_hole_cards(&self, token: Token) -> Vec<Card> {
-		match self.get_player(token) {
-			Some(player) => player.get_hole_cards(),
-			None => Vec::new(),
-		}
-	}
-	pub fn get_community_cards(&self) -> Vec<Card> {
-		if (self.round.active_players.len()) > 0 {
-			self.round.active_players[0].get_community_cards()
-		} else {
-			Vec::new()
+	pub fn commit(&mut self, amount: Chip) -> GameShot { self.round.commit(amount); self.shot() }
+	pub fn fold(&mut self) -> GameShot { self.round.fold(); self.shot() }
+	pub fn shot(&mut self) -> GameShot {
+		GameShot {
+			rule: self.rule,
+			step: self.step,
+			button: self.button,
+			acting: if (self.round.active_players.len()) > 0 { Some(self.round.active_players[0].token) } else { None },
+			commitment: self.round.commitment,
+			raise: self.round.raise,
+			round_players: self.round.active_players.iter().chain(self.round.committed_players.iter()).chain(self.round.folded_players.iter()).cloned().collect(),
+			game_players: if self.round.end() { Some(std::mem::replace(&mut self.round, Round::new(self.rule)).settle()) } else { None },
 		}
 	}
 }
 
-pub enum GameResult {
-	
+pub struct GameShot {
+	rule: GameRule,
+	step: usize,
+	button: Option<Token>,
+	acting: Option<Token>,
+	commitment: Chip,
+	raise: Chip,
+	round_players: Vec<RoundPlayer>,
+	game_players: Option<Vec<GamePlayer>>,
 }
