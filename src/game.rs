@@ -215,6 +215,7 @@ impl Game {
 	pub fn commit(&mut self, amount: Chip) -> GameShot { self.round.commit(amount); self.shot() }
 	pub fn fold(&mut self) -> GameShot { self.round.fold(); self.shot() }
 	pub fn shot(&mut self) -> GameShot {
+		let end = self.round.end();
 		GameShot {
 			rule: self.rule,
 			step: self.step,
@@ -223,7 +224,7 @@ impl Game {
 			commitment: self.round.commitment,
 			raise: self.round.raise,
 			round_players: self.round.active_players.iter().chain(self.round.committed_players.iter()).chain(self.round.folded_players.iter()).cloned().collect(),
-			game_players: if self.round.end() { Some(std::mem::replace(&mut self.round, Round::new(self.rule)).settle()) } else { None },
+			game_players: if end { self.step += 1; self.button = None; Some(std::mem::replace(&mut self.round, Round::new(self.rule)).settle()) } else { None },
 		}
 	}
 }
