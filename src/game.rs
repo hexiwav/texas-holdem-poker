@@ -36,8 +36,8 @@ impl Token {
 
 #[derive(Clone, Copy)]
 pub struct GameRule {
-	big_blind: Chip,
-	small_blind: Chip,
+	pub big_blind: Chip,
+	pub small_blind: Chip,
 }
 
 impl GameRule {
@@ -229,12 +229,12 @@ impl Game {
 }
 
 pub struct GameShot {
-	rule: GameRule,
-	step: usize,
-	button: Option<Token>,
-	acting: Option<Token>,
-	commitment: Chip,
-	raise: Chip,
-	round_players: Vec<RoundPlayer>,
-	game_players: Option<Vec<GamePlayer>>,
+	pub rule: GameRule,
+	pub step: usize,
+	pub button: Option<Token>,
+	pub acting: Option<Token>,
+	pub commitment: Chip,
+	pub raise: Chip,
+	pub round_players: Vec<RoundPlayer>,
+	pub game_players: Option<Vec<GamePlayer>>,
 }

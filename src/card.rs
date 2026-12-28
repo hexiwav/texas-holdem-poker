@@ -23,7 +23,7 @@ impl Rank {
 pub enum RankError { OutOfRange, }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Card { suit: Suit, rank: Rank, }
+pub struct Card { pub suit: Suit, pub rank: Rank, }
 
 impl Card {
 	pub fn new(suit: Suit, rank: Rank) -> Card { Card { suit, rank } }
