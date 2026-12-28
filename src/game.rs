@@ -1,5 +1,5 @@
 use crate::card::*;
-use crate::room::*;
+use rand::Rng;
 use itertools::Itertools;
 use std::collections::VecDeque;
 
@@ -10,7 +10,7 @@ impl Chip {
 	pub const ZERO: Chip = Chip(0u64);
 	pub fn to_value(&self) -> u64 { self.0 }
 	pub fn from_value(value: u64) -> Chip { Chip(value) }
-	pub fn divide(&self, devisor: usize, index: usize) -> Chip { Chip((self.0 + index as u64) / devisor as u64) }
+	pub fn divide(&self, divisor: usize, index: usize) -> Chip { Chip((self.0 + index as u64) / divisor as u64) }
 }
 impl std::ops::Add for Chip {
 	type Output = Chip;
@@ -25,6 +25,13 @@ impl std::ops::Sub for Chip {
 }
 impl std::ops::SubAssign for Chip {
 	fn sub_assign(&mut self, other: Chip) { self.0 -= other.0 }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Token(u64);
+
+impl Token {
+	pub fn new() -> Token { Token(rand::rng().next_u64()) }
 }
 
 #[derive(Clone, Copy)]
