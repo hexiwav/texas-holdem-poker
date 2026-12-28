@@ -203,12 +203,7 @@ pub struct Game {
 
 impl Game {
 	pub fn new(rule: GameRule) -> Game { Game { rule, round: Round::new(rule), step: 0, button: None } }
-	pub fn load(&mut self, players: Vec<GamePlayer>) {
-		if players.len() > 1 {
-			self.button = Some(players[0].token);
-			self.round.load(players);
-		}
-	}
+	pub fn load(&mut self, players: Vec<GamePlayer>) -> GameShot { self.button = Some(players[0].token); self.round.load(players); self.shot() }
 	pub fn commit(&mut self, amount: Chip) -> GameShot { self.round.commit(amount); self.shot() }
 	pub fn fold(&mut self) -> GameShot { self.round.fold(); self.shot() }
 	pub fn shot(&mut self) -> GameShot {
