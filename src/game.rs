@@ -31,7 +31,10 @@ impl std::ops::SubAssign for Chip {
 pub struct Token(u64);
 
 impl Token {
+	const VALUE_BASE: &str = "qFkaV,zTowGlsB.xYpeH;dN/cU[rJ'fM]vIQtKAg<ZbOWyLSh>XnPEu?Dj{Cm}Ri";
 	pub fn new() -> Token { Token(rand::rng().next_u64()) }
+	pub fn to_string(&self) -> String { (0..11).map(|index| Token::VALUE_BASE.chars().nth(((self.0 >> (index * 6)) & 63) as usize).unwrap()).collect() }
+	pub fn from_str(string: &str) -> Option<Token> { string.chars().enumerate().try_fold(0, |value, (index, part)| Token::VALUE_BASE.chars().position(|base| base == part).and_then(|position| Some((value | (position << (index * 6)) as u64)))).map(Token) }
 }
 
 #[derive(Clone, Copy)]

@@ -8,10 +8,10 @@ pub struct RoomPlayer {
 }
 
 impl RoomPlayer {
-	pub fn new(name: &str, stack: Chip, seat: usize) -> RoomPlayer {
+	pub fn new(name: &str, token: Token, stack: Chip, seat: usize) -> RoomPlayer {
 		RoomPlayer {
 			name: name.to_string(),
-			token: Token::new(),
+			token,
 			stack,
 			seat,
 		}
@@ -32,20 +32,18 @@ impl Room {
 			active: false,
 		}
 	}
-	fn query(&self, name: &str) -> Option<Token> { match self.players.iter().find(|player| player.name == name) { Some(player) => Some(player.token), None => None, } }
+	fn query(&self, token: Token) -> Option<&RoomPlayer> { self.players.iter().find(|player| player.token == token) }
 	fn deal(&mut self, shot: GameShot) {
 		if let Some(players) = shot.game_players {
 			
 		}
 	}
-	pub fn push(&mut self, name: &str, stack: Chip) -> bool { if let None = self.query(name) { self.players.push(RoomPlayer::new(name, stack, self.players.len())); for index in 0..self.players.len() { self.players[index].seat = index }; true } else { false } }
-	pub fn pop(&mut self, name: &str) -> bool { if self.query(name).is_some() { self.players.retain(|player| player.name != name); for index in 0..self.players.len() { self.players[index].seat = index }; true } else { false } }
-	pub fn start(&mut self) -> bool {
+	pub fn join(&mut self, token: Token, stack: Chip) -> bool { if self.query(token).is_none() { self.players.push(RoomPlayer::new(&token.to_string(), token, stack, self.players.len())); for index in 0..self.players.len() { self.players[index].seat = index }; true } else { false } }
+	pub fn leave(&mut self, token: Token) { if self.query(token).is_some() { self.players.retain(|player| player.token != token); for index in 0..self.players.len() { self.players[index].seat = index } } }
+	pub fn start(&mut self) {
 		if self.players.len() >= 2 && self.players.len() < 24 {
 			let shot = self.game.load(self.players.iter().map(|player| GamePlayer::new(player.token, player.stack)).collect());
 			self.deal(shot);
-			true
 		}
-		else { false }
 	}
 }

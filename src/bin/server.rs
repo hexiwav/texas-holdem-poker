@@ -1,3 +1,4 @@
+use texas_holdem_poker::game::*;
 use texas_holdem_poker::room::*;
 use std::collections::HashMap;
 use futures_util::StreamExt;
@@ -17,6 +18,20 @@ impl Window {
 			let mut room = Room::new();
 			while let Some(value) = waiter.recv().await {
 				println!("room got {:?}", value);
+				let Some(token_string) = value.get("from").and_then(|value| value.as_str()) else { continue };
+				let Some(token) = Token::from_str(token_string) else { continue };
+				let Some(message_type) = value.get("type").and_then(|value| value.as_str()) else { continue };
+				match message_type {
+					"join" => {
+						let joined = room.join(token, Chip::from_value(32));
+						println!("joined {} {} -> {}", token_string, token.to_string(), joined);
+					},
+					"leave" => {
+						room.leave(token);
+						println!("leaved {} {}", token_string, token.to_string());
+					},
+					_ => {}
+				}
 			}
 		});
 		Window { order, pick, }
@@ -45,21 +60,25 @@ async fn room_upgrade(axum::extract::State(state): axum::extract::State<State>, 
 	upgrade.on_upgrade(move |connection| room_connection(room, connection))
 }
 
-async fn room_connection(room: Window, mut connection: axum::extract::ws::WebSocket) {
+async fn room_connection(window: Window, mut connection: axum::extract::ws::WebSocket) {
 	let (mut sender, mut receiver) = connection.split();
-	let mut waiter = room.pick.subscribe();
+	let mut waiter = window.pick.subscribe();
+	let token = Token::new();
+	let token_string = token.to_string();
 	let waiter_task = tokio::spawn(async move {
 		while let Ok(value) = waiter.recv().await {
 			let message = serde_json::to_string(&value).unwrap();
+			//if let Some(target) = value.get("target") { if target  }
 			if sender.send(axum::extract::ws::Message::Text(message.into())).await.is_err() { break }
 		}
 	});
 	while let Some(Ok(axum::extract::ws::Message::Text(message))) = receiver.next().await {
-		if let Ok(value) = serde_json::from_str::<serde_json::Value>(&message) {
-			if room.order.send(value).await.is_err() { break }
+		if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&message) {
+			value["from"] = serde_json::json!(token_string);
+			if window.order.send(value).await.is_err() { break }
 		}
 	}
-	room.order.send(serde_json::json!({"type": "leave"})).await;
+	window.order.send(serde_json::json!({"type": "disconnect", "from": token_string})).await;
 	waiter_task.abort();
 }
 
