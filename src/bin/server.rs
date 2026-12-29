@@ -57,28 +57,9 @@ async fn room_connection(room: Window, mut connection: axum::extract::ws::WebSoc
 	while let Some(Ok(axum::extract::ws::Message::Text(message))) = receiver.next().await {
 		if let Ok(value) = serde_json::from_str::<serde_json::Value>(&message) {
 			if room.order.send(value).await.is_err() { break }
-/*
-			axum::extract::ws::Message::Text(text) => {
-				println!("got {}", text);
-				let server_message = match serde_json::from_str::<serde_json::Value>(&text) {
-					Ok(client_message) => {
-						match client_message {
-							_ => {
-								serde_json::json!(client_message)
-							},
-						}
-					},
-					Err(error) => {
-						serde_json::json!(error.to_string())
-					},
-				};
-				if connection.send(axum::extract::ws::Message::Text(serde_json::to_string(&server_message).unwrap().into())).await.is_err() { break; }
-			},
-			axum::extract::ws::Message::Close(_) => break,
-			axum::extract::ws::Message::Binary(_) | axum::extract::ws::Message::Ping(_) | axum::extract::ws::Message::Pong(_) => continue,
-*/
 		}
 	}
+	room.order.send(serde_json::json!({"type": "leave"})).await;
 	waiter_task.abort();
 }
 
