@@ -14,17 +14,21 @@ impl Window {
 	pub fn new(name: String) -> Window {
 		let (order, mut waiter) = tokio::sync::mpsc::channel::<serde_json::Value>(16);
 		let (pick, _) = tokio::sync::broadcast::channel::<serde_json::Value>(16);
+		let mut token_names: HashMap<Token, String> = HashMap::new();
 		tokio::spawn({
 			let pick = pick.clone();
 			async move {
 				let mut room = Room::new();
 				while let Some(value) = waiter.recv().await {
 					println!("{value} was sent to room {name}");
-					let Some(token_string) = value.get("from").and_then(|value| value.as_str()) else { continue };
+					let Some(token_string) = value.get("from").and_then(|value| value.as_str()) else { continue }; // todo: return error
 					let Some(token) = Token::from_str(token_string) else { continue };
-					let Some(message_type) = value.get("type").and_then(|value| value.as_str()) else { continue };
+					let Some(message_type) = value.get("type").and_then(|value| value.as_str()) else { continue }; // todo: return error
 					match message_type {
 						"join" => {
+							let Some(player_name) = value.get("name").and_then(|value| value.as_str()) else { continue }; // todo: return error
+							if token_names.iter().find(|(_, name)| *name == player_name).is_some() { continue } // todo: return error
+							token_names.insert(token, player_name.to_string()); // consider not to raise an error, but to leave a random name eg token.to_string
 							match room.join(token, Chip::from_value(32)) {
 								Ok(()) => {
 									println!("{token_string} joined the room {name}");
@@ -124,9 +128,11 @@ async fn room_connection(state: State, name: String, window: std::sync::Arc<Wind
 		}
 	});
 	while let Some(Ok(axum::extract::ws::Message::Text(message))) = receiver.next().await {
-		if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&message) {
-			value["from"] = serde_json::json!(token_string);
-			if window.order.send(value).await.is_err() { break }
+		if let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&message) { // todo: return error
+			if let Some(object) = value.as_object_mut() {
+				object.insert(String::from("from"), serde_json::json!(token_string));
+				if window.order.send(value).await.is_err() { break }
+			}
 		}
 	}
 	let _ = window.order.send(serde_json::json!({"type": "leave", "from": token_string})).await;

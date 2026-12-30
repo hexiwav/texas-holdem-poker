@@ -27,7 +27,7 @@ impl std::ops::SubAssign for Chip {
 	fn sub_assign(&mut self, other: Chip) { self.0 -= other.0 }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Token(u64);
 
 impl Token {

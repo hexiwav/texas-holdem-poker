@@ -21,7 +21,7 @@
 
 ### RPC 請求對應（`req_id`）
 
-所有 Client → Server 指令皆可帶入可選欄位 `req_id`（字串）。伺服器處理成功時回覆 `{ "type": "ack", "req_id": "..." }`，失敗時回覆 `{ "type": "error", "req_id": "...", "code": "...", "message": "..." }`，方便前端以 `async/await` 封裝呼叫。
+所有 Client → Server 指令皆可帶入可選欄位 `req_id`（字串）。伺服器處理成功時回覆 `{ "type": "ack", "req_id": "..." }`，失敗時回覆 `{ "type": "error", "req_id": "...", "code": "..." }`，方便前端以 `async/await` 封裝呼叫。
 
 ## 3. Client → Server（6 條指令）
 
