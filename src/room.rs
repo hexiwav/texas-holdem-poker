@@ -34,7 +34,7 @@ impl Room {
 	fn deal(&mut self, shot: GameShot) -> Result<GameShot, String> {
 		if let Some(players) = shot.game_players {
 			for player in players {
-				self.query(player.token).unwrap().stack = player.stack;
+				self.query(player.get_token()).unwrap().stack = player.get_stack();
 			}
 		}
 		Err(String::new()) // todo!!!

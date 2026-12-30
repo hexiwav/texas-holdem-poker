@@ -58,11 +58,11 @@ use RoundPlayerStage::*;
 
 #[derive(Clone)]
 pub struct RoundPlayer {
-	pub token: Token,
-	pub cards: Vec<Card>,
-	pub stack: Chip,
-	pub commitment: Chip,
-	pub stage: RoundPlayerStage,
+	token: Token,
+	cards: Vec<Card>,
+	stack: Chip,
+	commitment: Chip,
+	stage: RoundPlayerStage,
 	seat: usize,
 }
 
@@ -91,6 +91,11 @@ impl RoundPlayer {
 		if self.commitment > amount { self.commitment -= amount; amount }
 		else { let amount = self.commitment; self.commitment -= amount; amount }
 	}
+	pub fn get_token(&self) -> Token { self.token }
+	pub fn get_cards(&self) -> Vec<Card> { self.cards.clone() }
+	pub fn get_stack(&self) -> Chip { self.stack }
+	pub fn get_commitment(&self) -> Chip { self.commitment }
+	pub fn get_stage(&self) -> RoundPlayerStage { self.stage }
 	pub fn get_hole_cards(&self) -> Vec<Card> { self.cards[..2].to_vec() }
 	pub fn get_community_cards(&self) -> Vec<Card> { self.cards[2..].to_vec() }
 }
@@ -196,12 +201,14 @@ impl Round {
 }
 
 pub struct GamePlayer {
-	pub token: Token,
-	pub stack: Chip,
+	token: Token,
+	stack: Chip,
 }
 
 impl GamePlayer {
 	pub fn new(token: Token, stack: Chip) -> GamePlayer { GamePlayer { token, stack, } }
+	pub fn get_token(&self) -> Token { self.token }
+	pub fn get_stack(&self) -> Chip { self.stack }
 }
 
 pub struct Game {
