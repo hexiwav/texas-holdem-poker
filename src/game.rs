@@ -34,7 +34,7 @@ impl Token {
 	const VALUE_BASE: &str = "qFkaV,zTowGlsB.xYpeH;dN/cU[rJ'fM]vIQtKAg<ZbOWyLSh>XnPEu?Dj{Cm}Ri";
 	pub fn new() -> Token { Token(rand::rng().next_u64()) }
 	pub fn to_string(&self) -> String { (0..11).map(|index| Token::VALUE_BASE.chars().nth(((self.0 >> (index * 6)) & 63) as usize).unwrap()).collect() }
-	pub fn from_str(string: &str) -> Option<Token> { string.chars().enumerate().try_fold(0, |value, (index, part)| Token::VALUE_BASE.chars().position(|base| base == part).and_then(|position| Some((value | (position << (index * 6)) as u64)))).map(Token) }
+	pub fn from_str(string: &str) -> Option<Token> { string.chars().enumerate().try_fold(0, |value, (index, part)| Token::VALUE_BASE.chars().position(|base| base == part).and_then(|position| Some(value | (position << (index * 6)) as u64))).map(Token) }
 }
 
 #[derive(Clone, Copy)]
@@ -58,11 +58,11 @@ use RoundPlayerStage::*;
 
 #[derive(Clone)]
 pub struct RoundPlayer {
-	token: Token,
-	cards: Vec<Card>,
-	stack: Chip,
-	commitment: Chip,
-	stage: RoundPlayerStage,
+	pub token: Token,
+	pub cards: Vec<Card>,
+	pub stack: Chip,
+	pub commitment: Chip,
+	pub stage: RoundPlayerStage,
 	seat: usize,
 }
 
@@ -196,8 +196,8 @@ impl Round {
 }
 
 pub struct GamePlayer {
-	token: Token,
-	stack: Chip,
+	pub token: Token,
+	pub stack: Chip,
 }
 
 impl GamePlayer {

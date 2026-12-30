@@ -11,26 +11,57 @@ struct Window {
 }
 
 impl Window {
-	pub fn new() -> Window {
+	pub fn new(name: String) -> Window {
 		let (order, mut waiter) = tokio::sync::mpsc::channel::<serde_json::Value>(16);
 		let (pick, _) = tokio::sync::broadcast::channel::<serde_json::Value>(16);
-		tokio::spawn(async move {
-			let mut room = Room::new();
-			while let Some(value) = waiter.recv().await {
-				println!("room got {:?}", value);
-				let Some(token_string) = value.get("from").and_then(|value| value.as_str()) else { continue };
-				let Some(token) = Token::from_str(token_string) else { continue };
-				let Some(message_type) = value.get("type").and_then(|value| value.as_str()) else { continue };
-				match message_type {
-					"join" => {
-						let joined = room.join(token, Chip::from_value(32));
-						println!("joined {} {} -> {}", token_string, token.to_string(), joined);
-					},
-					"leave" => {
-						room.leave(token);
-						println!("leaved {} {}", token_string, token.to_string());
-					},
-					_ => {}
+		tokio::spawn({
+			let pick = pick.clone();
+			async move {
+				let mut room = Room::new();
+				while let Some(value) = waiter.recv().await {
+					println!("{value} was sent to room {name}");
+					let Some(token_string) = value.get("from").and_then(|value| value.as_str()) else { continue };
+					let Some(token) = Token::from_str(token_string) else { continue };
+					let Some(message_type) = value.get("type").and_then(|value| value.as_str()) else { continue };
+					match message_type {
+						"join" => {
+							match room.join(token, Chip::from_value(32)) {
+								Ok(()) => {
+									println!("{token_string} joined the room {name}");
+									let _ = pick.send(serde_json::json!({"to": token_string, "type": "ack"}));
+								},
+								Err(error) => {
+									println!("{token_string} failed to join the room {name} due to {error}");
+									let _ = pick.send(serde_json::json!({"to": token_string, "type": "error", "code": error}));
+								}
+							}
+						},
+						"leave" => {
+							match room.leave(token) {
+								Ok(()) => {
+									println!("{token_string} leaved the room {name}");
+									let _ = pick.send(serde_json::json!({"to": token_string, "type": "ack"}));
+								},
+								Err(error) => {
+									println!("{token_string} failed to leave the room {name} due to {error}");
+									let _ = pick.send(serde_json::json!({"to": token_string, "type": "error", "code": error}));
+								}
+							}
+						},
+						"start" => {
+							match room.start() {
+								Ok(_) => {
+									println!("{token_string} started the room");
+									let _ = pick.send(serde_json::json!({"to": token_string, "type": "ack"}));
+								},
+								Err(error) => {
+									println!("{token_string} failed to start the room due to {error}");
+									let _ = pick.send(serde_json::json!({"to": token_string, "type": "error", "code": error}));
+								}
+							}
+						},
+						_ => {}
+					}
 				}
 			}
 		});
@@ -40,7 +71,7 @@ impl Window {
 
 #[derive(Clone)]
 struct State {
-	windows: std::sync::Arc<std::sync::Mutex<HashMap<String, Window>>>,
+	windows: std::sync::Arc<std::sync::Mutex<HashMap<String, std::sync::Weak<Window>>>>,
 }
 
 impl State {
@@ -55,21 +86,41 @@ async fn main() {
 	axum::serve(listener, router).await.unwrap();
 }
 
-async fn room_upgrade(axum::extract::State(state): axum::extract::State<State>, axum::extract::Path(room): axum::extract::Path<String>, upgrade: axum::extract::ws::WebSocketUpgrade) -> axum::response::Response {
-	let room = state.windows.lock().unwrap().entry(room).or_insert_with(Window::new).clone();
-	upgrade.on_upgrade(move |connection| room_connection(room, connection))
+async fn room_upgrade(axum::extract::State(state): axum::extract::State<State>, axum::extract::Path(name): axum::extract::Path<String>, upgrade: axum::extract::ws::WebSocketUpgrade) -> axum::response::Response {
+	let window = {
+		let mut windows = state.windows.lock().unwrap();
+		match windows.get(&name).and_then(|window| window.upgrade()) {
+			Some(window) => window,
+			None => {
+				let window = std::sync::Arc::new(Window::new(name.clone()));
+				windows.insert(name.clone(), std::sync::Arc::downgrade(&window));
+				window
+			}
+		}
+	};
+	upgrade.on_upgrade(move |connection| room_connection(state, name, window, connection))
 }
 
-async fn room_connection(window: Window, mut connection: axum::extract::ws::WebSocket) {
+async fn room_connection(state: State, name: String, window: std::sync::Arc<Window>, connection: axum::extract::ws::WebSocket) {
 	let (mut sender, mut receiver) = connection.split();
 	let mut waiter = window.pick.subscribe();
 	let token = Token::new();
 	let token_string = token.to_string();
-	let waiter_task = tokio::spawn(async move {
-		while let Ok(value) = waiter.recv().await {
-			let message = serde_json::to_string(&value).unwrap();
-			//if let Some(target) = value.get("target") { if target  }
-			if sender.send(axum::extract::ws::Message::Text(message.into())).await.is_err() { break }
+	let waiter_task = tokio::spawn({
+		let token_string = token_string.clone();
+		async move {
+			loop {
+				match waiter.recv().await {
+					Ok(mut value) => {
+						if let Some(to) = value.get("to") { if to.as_str() != Some(token_string.as_str()) { continue } }
+						if let Some(object) = value.as_object_mut() { object.remove("to"); object.remove("from"); }
+						let message = serde_json::to_string(&value).unwrap();
+						if sender.send(axum::extract::ws::Message::Text(message.into())).await.is_err() { break }
+					},
+					Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+					Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+				}
+			}
 		}
 	});
 	while let Some(Ok(axum::extract::ws::Message::Text(message))) = receiver.next().await {
@@ -78,8 +129,13 @@ async fn room_connection(window: Window, mut connection: axum::extract::ws::WebS
 			if window.order.send(value).await.is_err() { break }
 		}
 	}
-	window.order.send(serde_json::json!({"type": "disconnect", "from": token_string})).await;
+	let _ = window.order.send(serde_json::json!({"type": "leave", "from": token_string})).await;
 	waiter_task.abort();
+	drop(window);
+	let mut windows = state.windows.lock().unwrap();
+	if windows.get(&name).and_then(|window| window.upgrade()).is_none() {
+		windows.remove(&name);
+	}
 }
 
 async fn testclient() -> axum::response::Html<&'static str> {

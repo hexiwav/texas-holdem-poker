@@ -140,19 +140,19 @@
   "type": "error",
   "req_id": "1",
   "code": "NAME_TAKEN",
-  "message": "Name 'Alice' is already taken in this room"
 }
 ```
 
 | `code` | 觸發條件 |
 | :--- | :--- |
 | `INVALID_MESSAGE` | JSON 格式錯誤或缺少必要欄位 |
-| `NAME_TAKEN` | `join` 的名字與房內現有玩家重複 |
+| `INVALID_NAME` | `join` 的名字與房內現有玩家重複或无效 |
 | `INVALID_STACK` | `join` 的初始籌碼非正整數 |
 | `ALREADY_SEATED` | 已在座位上重複呼叫 `join` |
 | `NOT_SEATED` | 旁觀者嘗試呼叫 `leave` / `start` / `fold` / `commit` / `chat` |
-| `NOT_ENOUGH_PLAYERS` | 呼叫 `start` 時有效玩家不足 2 人 |
-| `GAME_IN_PROGRESS` | 對局進行中重複呼叫 `start` |
+| `TOO_FEW_PLAYERS` | 呼叫 `start` 時有效玩家不足 2 人 |
+| `TOO_MANY_PLAYERS` | 呼叫 `start` 時有效玩家超过 20 人 |
+| `GAME_ALREADY_STARTED` | 對局進行中重複呼叫 `start` |
 | `GAME_NOT_STARTED` | 未開局時呼叫 `fold` / `commit` |
 | `NOT_YOUR_TURN` | 未輪到自己行動時呼叫 `fold` / `commit` |
 | `INVALID_SEQUENCE` | `sequence` 與當前行動序號不符 |
