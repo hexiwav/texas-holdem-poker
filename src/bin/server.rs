@@ -28,10 +28,10 @@ impl Window {
 						"join" => {
 							let Some(player_name) = value.get("name").and_then(|value| value.as_str()) else { continue }; // todo: return error
 							if token_names.iter().find(|(_, name)| *name == player_name).is_some() { continue } // todo: return error
-							token_names.insert(token, player_name.to_string()); // consider not to raise an error, but to leave a random name eg token.to_string
 							match room.join(token, Chip::from_value(32)) {
 								Ok(()) => {
 									println!("{token_string} joined the room {name}");
+									token_names.insert(token, player_name.to_string());
 									let _ = pick.send(serde_json::json!({"to": token_string, "type": "ack"}));
 								},
 								Err(error) => {
@@ -44,6 +44,7 @@ impl Window {
 							match room.leave(token) {
 								Ok(()) => {
 									println!("{token_string} leaved the room {name}");
+									token_names.remove(&token);
 									let _ = pick.send(serde_json::json!({"to": token_string, "type": "ack"}));
 								},
 								Err(error) => {
@@ -87,6 +88,7 @@ async fn main() {
 	let address = "127.0.0.1:8419";
 	let router = axum::Router::new().route("/room/{room}", axum::routing::get(room_upgrade)).route("/testclient", axum::routing::get(testclient)).with_state(State::new());
 	let listener = tokio::net::TcpListener::bind(address).await.unwrap();
+	println!("serving at {address}");
 	axum::serve(listener, router).await.unwrap();
 }
 
@@ -98,6 +100,7 @@ async fn room_upgrade(axum::extract::State(state): axum::extract::State<State>, 
 			None => {
 				let window = std::sync::Arc::new(Window::new(name.clone()));
 				windows.insert(name.clone(), std::sync::Arc::downgrade(&window));
+				println!("creating room {name}");
 				window
 			}
 		}
